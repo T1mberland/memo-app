@@ -1,3 +1,4 @@
+import { defaultVimMappings, parseVimMappings } from './vimMappings'
 import { create } from 'zustand'
 import {
   baseOf,
@@ -24,6 +25,8 @@ const VAULT_MODE = 'mdd:vault-mode' // 'local' or 'none'
 const SIDEBAR_OPEN = 'mdd:sidebar-open'
 const SIDEBAR_WIDTH = 'mdd:sidebar-width'
 const RECENTS = 'mdd:recents'
+const VIM_ENABLED = 'memo:vim-enabled'
+const VIM_MAPPINGS = 'memo:vim-mappings'
 const TAB_SIZE = 'mdd:tab-size'
 const THEME = 'mdd:theme'
 const OUTLINE_WIDTH = 'mdd:outline-width'
@@ -172,6 +175,10 @@ interface Store {
   collapsedDirs: Set<string>
   settingsOpen: boolean
   tabSize: number
+  vimEnabled: boolean
+  vimMappings: string
+  setVimEnabled: (enabled: boolean) => void
+  setVimMappings: (source: string) => void
   theme: Theme
   sort: Sort
   manualOrder: ManualOrder
@@ -294,6 +301,8 @@ export const useStore = create<Store>()((set, get) => {
     outlineWidth: Number(localStorage.getItem(OUTLINE_WIDTH)) || 210,
     collapsedDirs: new Set(storedStrings(COLLAPSED)),
     settingsOpen: false,
+    vimEnabled: localStorage.getItem(VIM_ENABLED) === 'true',
+    vimMappings: localStorage.getItem(VIM_MAPPINGS) ?? defaultVimMappings,
     tabSize: localStorage.getItem(TAB_SIZE) === '4' ? 4 : 2,
     theme: storedTheme(),
     sort: storedSort(),
@@ -657,6 +666,17 @@ export const useStore = create<Store>()((set, get) => {
     },
 
     setSettingsOpen: (open) => set({ settingsOpen: open }),
+
+    setVimEnabled: (enabled) => {
+      localStorage.setItem(VIM_ENABLED, String(enabled))
+      set({ vimEnabled: enabled })
+    },
+
+    setVimMappings: (source) => {
+      parseVimMappings(source)
+      localStorage.setItem(VIM_MAPPINGS, source)
+      set({ vimMappings: source })
+    },
 
     setTabSize: (size) => {
       localStorage.setItem(TAB_SIZE, String(size))

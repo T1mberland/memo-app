@@ -1212,3 +1212,32 @@ img.cm-image-broken {
   justify-content: flex-end;
   margin-top: 0.75rem;
 }
+
+.vim-mappings {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+
+.vim-mappings textarea {
+  font-family: ui-monospace, monospace;
+  resize: vertical;
+}
+
+.vim-mappings small {
+  color: var(--muted);
+}
+
+.vim-mappings button {
+  justify-self: end;
+}
+
+.vim-mappings button:disabled {
+  opacity: 0.55;
+}
+
+.settings-panel {
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}

@@ -24,6 +24,11 @@ with double-dollar or bracket delimiters. Code stays literal, the cursor reveals
 math source, and the renderer loads on the first formula. Copy AI context
 includes a vault-relative path, line range, enclosing heading, and selection.
 
+Vim mode can be enabled in Settings. It adds a mode and Ex command panel,
+uses the usual guarded save for :w, and starts with jk mapped to Escape in
+Insert mode. Settings accepts mode-specific key mappings and saves them in
+local browser settings.
+
 # Tasks
 
 - [x] EDIT-005 Exit a fenced code block with Enter on a blank tail line
@@ -35,3 +40,5 @@ includes a vault-relative path, line range, enclosing heading, and selection.
 
 - [x] EDIT-006 Render LaTeX math in Markdown source
 - [x] EDIT-007 Copy the current note location and selection for an agent
+
+- [x] EDIT-008 Add Vim mode and configurable mappings

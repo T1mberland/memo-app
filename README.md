@@ -38,6 +38,22 @@ a production build, run npm run build and serve dist/ over HTTPS or localhost.
 - Press Enter on a blank line at the end of a fenced code block to leave it.
   Settings include themes and tab width.
 
+## Vim mode
+
+Enable **Vim mode** in Settings. In Insert mode, press **jk** to return to
+Normal mode. Use **:w** to save through Memo's normal conflict checks.
+
+**Vim key mappings** takes one mapping per line. Use nnoremap, inoremap or
+vnoremap for Normal, Insert or Visual mode. Recursive nmap, imap and vmap
+are also available. For example:
+
+    inoremap jk <Esc>
+    nnoremap H ^
+    nnoremap L $
+
+Save the mappings to keep them in this browser. This setting uses the
+CodeMirror Vim implementation.
+
 ## Development
 
     npm run lint

@@ -764,6 +764,41 @@ try {
   assert.match(await lo.locator('textarea').inputValue(), /unsaved$/)
   assert.equal(await exists(lo, 'Math.md'), false, 'autosave does not recreate a deleted file')
   await lo.click('button:has-text("Discard draft")')
+  // Vim mode can be enabled without reloading the note or replacing its buffer.
+  await lo.click('[data-path="Local note.md"]')
+  await lo.waitForSelector('.cm-content')
+  await lo.click('.sidebar-header [title="Settings"]')
+  await lo.getByRole('checkbox', { name: 'Vim mode' }).check()
+  await lo.getByLabel('Vim key mappings').fill('unsupported config')
+  await lo.getByRole('button', { name: 'Save mappings' }).click()
+  assert.match(await lo.getByRole('alert').textContent(), /Line 1/)
+  await lo.getByLabel('Vim key mappings').fill('inoremap jk <Esc>\nnnoremap h $\nvnoremap L $')
+  await lo.getByRole('button', { name: 'Save mappings' }).click()
+  await waitFor(
+    () => lo.getByRole('button', { name: 'Save mappings' }).isEnabled(),
+    (enabled) => !enabled,
+    'settings save the key mappings',
+  )
+  await lo.keyboard.press('Escape')
+  await lo.waitForSelector('.cm-vim-panel')
+  await lo.keyboard.press('j')
+  await lo.keyboard.press('h')
+  await lo.keyboard.press('a')
+  await lo.keyboard.type(' Vim')
+  await lo.keyboard.type('jk')
+  await lo.keyboard.type(':w')
+  await lo.keyboard.press('Enter')
+  await waitFor(
+    () => disk(lo, 'read', 'Local note.md'),
+    (text) => text === '# Local note\nbody Vim',
+    'custom motion, jk, and :w preserve Markdown',
+  )
+  await lo.click('.sidebar-header [title="Settings"]')
+  assert.match(await lo.getByLabel('Vim key mappings').inputValue(), /nnoremap h/)
+  await lo.getByRole('checkbox', { name: 'Vim mode' }).uncheck()
+  await lo.keyboard.press('Escape')
+  await lo.waitForSelector('.cm-vim-panel', { state: 'detached' })
+
   if (process.env.SHOTS) {
     const shot = (page, name) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
     // the phone rename test leaves the drawer open

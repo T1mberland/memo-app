@@ -11,10 +11,12 @@ import { livePreview } from './livePreview'
 import { mathSyntax } from './mathSyntax'
 import { displayMath } from './mathPreview'
 import { useStore } from './store'
+import { tell } from './dialog'
 import { setEditorView } from './viewRef'
 
 const mono = "ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace"
 
+const vimCompartment = new Compartment()
 const indentCompartment = new Compartment()
 const indentConf = (n: number) => [EditorState.tabSize.of(n), indentUnit.of(' '.repeat(n))]
 
@@ -71,6 +73,7 @@ export function Editor() {
         extensions: [
           indentCompartment.of(indentConf(useStore.getState().tabSize)),
           history(),
+          vimCompartment.of([]),
           markdown({ base: markdownLanguage, extensions: mathSyntax }), // GFM: tables, task lists, strikethrough
           EditorView.lineWrapping,
           scrollPastEnd(),
@@ -102,6 +105,40 @@ export function Editor() {
     })
     viewRef.current = view
     setEditorView(view)
+    let disposed = false
+    let installed = false
+    let runtime: typeof import('./vimMode') | undefined
+    let loading = false
+    const updateVim = () => {
+      const { vimEnabled, vimMappings } = useStore.getState()
+      if (!vimEnabled) {
+        if (installed) view.dispatch({ effects: vimCompartment.reconfigure([]) })
+        installed = false
+        return
+      }
+      if (runtime) {
+        runtime.setVimMappings(vimMappings)
+        if (!installed) {
+          view.dispatch({ effects: vimCompartment.reconfigure(runtime.vimExtension) })
+          installed = true
+        }
+        return
+      }
+      if (loading) return
+      loading = true
+      void import('./vimMode').then((module) => {
+        if (disposed) return
+        runtime = module
+        updateVim()
+      }).catch((err: unknown) => {
+        loading = false
+        if (!disposed) void tell(err)
+      })
+    }
+    const unsubscribe = useStore.subscribe((next, previous) => {
+      if (next.vimEnabled !== previous.vimEnabled || next.vimMappings !== previous.vimMappings) updateVim()
+    })
+    updateVim()
     // Focusing raises the on-screen keyboard, so on touch wait for a real tap.
     if (!isTouch()) view.focus()
 
@@ -119,6 +156,8 @@ export function Editor() {
     onScroll()
 
     return () => {
+      disposed = true
+      unsubscribe()
       cancelAnimationFrame(raf)
       view.scrollDOM.removeEventListener('scroll', onScroll)
       viewRef.current = null

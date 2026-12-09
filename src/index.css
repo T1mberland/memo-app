@@ -1241,3 +1241,57 @@ img.cm-image-broken {
   max-height: calc(100dvh - 2rem);
   overflow: auto;
 }
+
+.note-tabs {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  min-height: 43px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: thin;
+}
+
+.note-tabs.with-sidebar-toggle {
+  margin-left: 48px;
+}
+
+.note-tab {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  max-width: min(240px, 72vw);
+  border-right: 1px solid var(--border);
+  color: var(--muted);
+  background: var(--sidebar-bg);
+}
+
+.note-tab.active {
+  color: var(--fg);
+  background: var(--bg);
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+.note-tab-name {
+  min-width: 0;
+  padding: 9px 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-tab-close {
+  flex: none;
+  margin-right: 4px;
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+
+.note-tab-close:hover {
+  background: var(--hover);
+}
+
+.note-tab-dirty {
+  margin-left: 6px;
+  color: var(--accent);
+}

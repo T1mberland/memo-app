@@ -153,12 +153,22 @@ function pinnedFor(vaultName: string): string[] {
   return Array.isArray(paths) ? [...new Set(paths.filter((p): p is string => typeof p === 'string'))] : []
 }
 
+interface TabDraft {
+  text: string
+  saved: string
+  conflict: Store['conflict']
+  saveError: Store['saveError']
+}
+
 interface Store {
   vault: Vault | null
   pendingVault: FileSystemDirectoryHandle | null // restored, awaiting permission gesture
   vaultName: string
   tree: TreeNode[]
   activePath: string | null
+  tabs: string[]
+  parkedDrafts: ReadonlyMap<string, TabDraft>
+  closeTab: (path: string) => Promise<void>
   doc: string
   docVersion: number // bump = editor resets its document
   dirty: boolean
@@ -250,7 +260,14 @@ export const useStore = create<Store>()((set, get) => {
     const under = (p: string) => p === from || p.startsWith(`${from}/`)
     const moved = (p: string) => (to === null ? null : to + p.slice(from.length))
     const keep = (p: string | null): p is string => p !== null
-    const { activePath, recents, collapsedDirs, manualOrder, pinned } = get()
+    const { activePath, recents, collapsedDirs, manualOrder, pinned, tabs, parkedDrafts } = get()
+    set({
+      tabs: [...new Set(tabs.map((path) => under(path) ? moved(path) : path).filter(keep))],
+      parkedDrafts: new Map([...parkedDrafts].flatMap(([path, draft]) => {
+        const next = under(path) ? moved(path) : path
+        return next === null ? [] : [[next, draft] as const]
+      })),
+    })
 
     setRecents(recents.map((p) => (under(p) ? moved(p) : p)).filter(keep))
     setPinned(pinned.map((p) => (under(p) ? moved(p) : p)).filter(keep))
@@ -274,6 +291,8 @@ export const useStore = create<Store>()((set, get) => {
     set({
       activePath: null,
       doc: '',
+      conflict: null,
+      saveError: null,
       dirty: false,
       wordCount: 0,
       outline: [],
@@ -287,6 +306,8 @@ export const useStore = create<Store>()((set, get) => {
     vaultName: '',
     tree: [],
     activePath: null,
+    tabs: [],
+    parkedDrafts: new Map(),
     doc: '',
     docVersion: 0,
     dirty: false,
@@ -338,19 +359,25 @@ export const useStore = create<Store>()((set, get) => {
     },
 
     closeVault: async () => {
+      const restored = await restoreVault()
       await get().saveNow()
       if (get().dirty) return
+      if (get().parkedDrafts.size) {
+        void tell('Save or resolve the drafts in the other tabs before closing the folder.')
+        return
+      }
       ++openRequest
       localStorage.setItem(VAULT_MODE, 'none')
       localStorage.removeItem(LAST_FILE)
       liveText = null
-      const restored = await restoreVault()
       set({
         vault: null,
         pendingVault: restored?.handle ?? null,
         vaultName: restored?.handle.name ?? '',
         tree: [],
         pinned: [],
+        tabs: [],
+        parkedDrafts: new Map(),
         activePath: null,
         doc: '',
         dirty: false,
@@ -372,33 +399,83 @@ export const useStore = create<Store>()((set, get) => {
     },
 
     openFile: async (path) => {
-      const { vault } = get()
+      const { vault, activePath } = get()
       if (!vault) return
       const request = ++openRequest
+      if (activePath === path) {
+        if (isNarrow()) set({ sidebarOpen: false })
+        return
+      }
+      const draft = get().parkedDrafts.get(path)
+      let text: string
+      try {
+        text = draft?.text ?? (await vault.read(path)).text
+      } catch (err) {
+        if (request === openRequest && err instanceof DOMException && err.name === 'NotFoundError' &&
+            get().tabs.includes(path)) {
+          set({ tabs: get().tabs.filter((tab) => tab !== path) })
+          return
+        }
+        throw err
+      }
       await get().saveNow()
-      if (request !== openRequest || get().dirty || get().vault !== vault) return
-      const { text } = await vault.read(path)
-      if (request !== openRequest || get().dirty || get().vault !== vault) return
+      const current = get()
+      if (request !== openRequest || current.vault !== vault) return
+
+      const parkedDrafts = new Map(current.parkedDrafts)
+      if (current.activePath && current.dirty && liveText !== null) {
+        parkedDrafts.set(current.activePath, {
+          text: liveText,
+          saved: savedText,
+          conflict: current.conflict,
+          saveError: current.saveError,
+        })
+      }
+      parkedDrafts.delete(path)
+      clearTimeout(saveTimer)
       liveText = text
-      savedText = text
+      savedText = draft?.saved ?? text
       localStorage.setItem(LAST_FILE, path)
-      setRecents([path, ...get().recents.filter((p) => p !== path)].slice(0, 5))
+      setRecents([path, ...current.recents.filter((p) => p !== path)].slice(0, 5))
       set({
         activePath: path,
+        tabs: current.tabs.includes(path) ? current.tabs : [...current.tabs, path],
+        parkedDrafts,
         doc: text,
-        docVersion: get().docVersion + 1,
-        dirty: false,
-        conflict: null,
-        saveError: null,
+        docVersion: current.docVersion + 1,
+        dirty: Boolean(draft),
+        conflict: draft?.conflict ?? null,
+        saveError: draft?.saveError ?? null,
         wordCount: countWords(text),
         outline: extractOutline(text),
         outlineActive: null,
+        sidebarOpen: isNarrow() ? false : current.sidebarOpen,
       })
-      // On a phone the sidebar is an overlay covering the note it just opened.
-      // Deliberately tied to opening a file rather than to activePath changing,
-      // so renaming the open note doesn't yank the drawer shut. Not persisted:
-      // it's a consequence of navigating, not a preference.
-      if (isNarrow() && get().sidebarOpen) set({ sidebarOpen: false })
+    },
+
+    closeTab: async (path) => {
+      const request = ++openRequest
+      if (path === get().activePath) {
+        await get().saveNow()
+        if (request !== openRequest || get().dirty) return
+        // Saving a new note can rename its tab.
+        path = get().activePath ?? path
+      }
+      if (get().parkedDrafts.has(path)) {
+        await get().openFile(path)
+        return
+      }
+      const { tabs, activePath } = get()
+      const index = tabs.indexOf(path)
+      if (index < 0) return
+      const remaining = tabs.filter((tab) => tab !== path)
+      set({ tabs: remaining })
+      if (activePath !== path) return
+      liveText = null
+      localStorage.removeItem(LAST_FILE)
+      set({ activePath: null, doc: '', wordCount: 0, outline: [], outlineActive: null })
+      const neighbor = remaining[Math.min(index, remaining.length - 1)]
+      if (neighbor) await get().openFile(neighbor)
     },
 
     onEdit: (text) => {
@@ -456,6 +533,7 @@ export const useStore = create<Store>()((set, get) => {
       const deleted = conflict.disk === null
       set({
         activePath: deleted ? null : activePath,
+        tabs: deleted ? get().tabs.filter((tab) => tab !== activePath) : get().tabs,
         conflict: null,
         saveError: null,
         dirty: choice === 'merge' && !deleted && text !== savedText,
@@ -487,6 +565,10 @@ export const useStore = create<Store>()((set, get) => {
       if (get().activePath === path) {
         await get().saveNow()
         if (get().dirty) return
+      }
+      if (get().parkedDrafts.has(path)) {
+        await get().openFile(path)
+        return
       }
       await vault.delete(path)
       repath(path, null)
@@ -624,6 +706,7 @@ export const useStore = create<Store>()((set, get) => {
       if (text === null) localStorage.removeItem(LAST_FILE)
       set({
         activePath: text === null ? null : activePath,
+        tabs: text === null ? current.tabs.filter((tab) => tab !== activePath) : current.tabs,
         doc: text ?? '',
         docVersion: docVersion + 1,
         wordCount: countWords(text ?? ''),

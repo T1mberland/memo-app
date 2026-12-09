@@ -799,6 +799,31 @@ try {
   await lo.keyboard.press('Escape')
   await lo.waitForSelector('.cm-vim-panel', { state: 'detached' })
 
+  // Tabs reuse open paths and preserve a conflicting draft during navigation.
+  await disk(lo, 'write', 'Second.md', '# Second\n\nOther note')
+  await lo.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await lo.locator('.tree [data-path="Second.md"]').click()
+  const tabs = lo.getByRole('navigation', { name: 'Open notes' })
+  const firstTab = tabs.getByRole('button', { name: 'Local note', exact: true })
+  const secondTab = tabs.getByRole('button', { name: 'Second', exact: true })
+  await secondTab.waitFor()
+  await firstTab.click()
+  await waitFor(() => firstTab.getAttribute('aria-current'), (value) => value === 'page', 'switch to the first note')
+  await lo.locator('.cm-content').press('Control+End')
+  await lo.keyboard.insertText(' tab draft')
+  await disk(lo, 'write', 'Local note.md', '# Local note\n\nExternal tab edit')
+  await secondTab.click()
+  await waitFor(() => secondTab.getAttribute('aria-current'), (value) => value === 'page', 'switch away from a conflict')
+  assert.equal(await tabs.locator('.note-tab').count(), 2, 'switching reuses tabs')
+  await tabs.getByRole('button', { name: 'Close Local note.md', exact: true }).click()
+  await lo.getByRole('button', { name: 'Review external change' }).click()
+  assert.match(await lo.locator('.conflict-review textarea').first().inputValue(), /tab draft$/)
+  await lo.getByRole('button', { name: 'Discard draft and reload' }).click()
+  await tabs.getByRole('button', { name: 'Close Local note.md', exact: true }).click()
+  await waitFor(() => secondTab.getAttribute('aria-current'), (value) => value === 'page', 'close selects the neighbor')
+  assert.equal(await tabs.locator('.note-tab').count(), 1, 'close removes the tab')
+  assert.match(await disk(lo, 'read', 'Local note.md'), /External tab edit$/, 'closing preserves the external edit')
+
   if (process.env.SHOTS) {
     const shot = (page, name) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
     // the phone rename test leaves the drawer open

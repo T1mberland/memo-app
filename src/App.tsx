@@ -9,6 +9,7 @@ import { Editor } from './Editor'
 import { Outline } from './Outline'
 import { Settings } from './Settings'
 import { Sidebar } from './Sidebar'
+import { Tabs } from './Tabs'
 import { editorView } from './viewRef'
 
 // Keep in step with <title> and og:title in index.html.
@@ -52,7 +53,8 @@ export default function App() {
       }
     }
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (useStore.getState().dirty) e.preventDefault()
+      const { dirty, parkedDrafts } = useStore.getState()
+      if (dirty || parkedDrafts.size) e.preventDefault()
     }
     window.addEventListener('focus', onFocus)
     window.addEventListener('keydown', onKey)
@@ -101,6 +103,7 @@ export default function App() {
             <SidebarLeft size={18} />
           </button>
         )}
+        <Tabs sidebarHidden={!sidebarOpen} />
         {activePath ? (
           <Editor />
         ) : (

@@ -29,6 +29,10 @@ a production build, run npm run build and serve dist/ over HTTPS or localhost.
 
 ## Editor and navigation
 
+- Open several notes from the sidebar and switch between them in the tab bar.
+  Closing a tab leaves the file on disk. Drafts with save conflicts stay in
+  their tabs while you work in another note.
+
 - Ctrl+K or Cmd+K searches filenames and note text. The outline jumps to
   headings. Use Ctrl+\ or Cmd+\ to toggle the sidebar.
 - Wikilinks can open or create notes. Relative image links, image embeds,

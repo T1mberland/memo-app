@@ -29,6 +29,10 @@ uses the usual guarded save for :w, and starts with jk mapped to Escape in
 Insert mode. Settings accepts mode-specific key mappings and saves them in
 local browser settings.
 
+Notes open in session tabs. Opening the same path selects its existing tab.
+The editor saves on a switch and holds unsaved drafts if a write is blocked.
+Closing a tab with an unresolved draft keeps it open for review.
+
 # Tasks
 
 - [x] EDIT-005 Exit a fenced code block with Enter on a blank tail line
@@ -42,3 +46,5 @@ local browser settings.
 - [x] EDIT-007 Copy the current note location and selection for an agent
 
 - [x] EDIT-008 Add Vim mode and configurable mappings
+
+- [x] EDIT-009 Open several notes in tabs

@@ -1,0 +1,223 @@
+import { useEffect, useRef, useState } from 'react'
+import SidebarLeft from 'reicon-react/icons/SidebarLeft'
+import { extractOutline, useStore } from './store'
+import { DialogHost } from './Dialog'
+import { useNarrow } from './layout'
+import { useLingering } from './motion'
+import { supported } from './vault'
+import { Editor } from './Editor'
+import { Outline } from './Outline'
+import { Settings } from './Settings'
+import { Sidebar } from './Sidebar'
+import { editorView } from './viewRef'
+
+// Keep in step with <title> and og:title in index.html.
+const SITE_TITLE = 'Memo — local Markdown editor for research notes'
+
+export default function App() {
+  const vault = useStore((s) => s.vault)
+  const activePath = useStore((s) => s.activePath)
+  const sidebarOpen = useStore((s) => s.sidebarOpen)
+  const toggleSidebar = useStore((s) => s.toggleSidebar)
+  const settingsOpen = useStore((s) => s.settingsOpen)
+  const theme = useStore((s) => s.theme)
+  const narrow = useNarrow()
+
+  // The drawer slides out; the desktop column does not linger at all, because it
+  // is toggled with ⌘\ and the editor beside it must reclaim the width at once.
+  const [held, sliding] = useLingering(sidebarOpen || null, 200)
+  const leaving = narrow && sliding
+  const showSidebar = sidebarOpen || (narrow && held !== null)
+
+  useEffect(() => {
+    if (theme === 'system') delete document.documentElement.dataset.theme
+    else document.documentElement.dataset.theme = theme
+  }, [theme])
+
+  useEffect(() => {
+    void useStore.getState().init()
+
+    const onFocus = () => void useStore.getState().checkExternal()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === '\\' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault()
+        useStore.getState().toggleSidebar()
+      }
+      // The field lives in the sidebar, so a hidden sidebar has to come back first;
+      // the focus waits a turn for React to have put it on the page.
+      if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault()
+        if (!useStore.getState().sidebarOpen) useStore.getState().toggleSidebar()
+        setTimeout(() => document.querySelector<HTMLInputElement>('.search-input')?.focus())
+      }
+    }
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (useStore.getState().dirty) e.preventDefault()
+    }
+    window.addEventListener('focus', onFocus)
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('beforeunload', onBeforeUnload)
+    }
+  }, [])
+
+  useEffect(() => {
+    const name = activePath?.split('/').pop()?.replace(/\.md$/, '')
+    // Short while editing, so the tab reads as the note; descriptive on the
+    // landing page, which is the one that gets shared and indexed.
+    document.title = name ? `${name} — Memo` : SITE_TITLE
+  }, [activePath])
+
+  if (!vault) {
+    return (
+      <>
+        <Welcome />
+        <DialogHost />
+      </>
+    )
+  }
+
+  return (
+    <div className="app">
+      <DialogHost />
+      {settingsOpen && <Settings />}
+      {showSidebar && (
+        <>
+          <Sidebar closing={leaving} />
+          {/* only visible at the drawer breakpoint; tap-outside to close */}
+          <div className={`scrim${leaving ? ' is-closing' : ''}`} onClick={toggleSidebar} />
+        </>
+      )}
+      <main className="main">
+        {!sidebarOpen && (
+          <button
+            className="icon-btn sidebar-toggle"
+            title="Show sidebar (⌘\)"
+            onClick={toggleSidebar}
+          >
+            <SidebarLeft size={18} />
+          </button>
+        )}
+        {activePath ? (
+          <Editor />
+        ) : (
+          <div className="empty-state">Select a note, or make one from the sidebar</div>
+        )}
+        <StatusBar />
+      </main>
+      {activePath && <Outline />}
+    </div>
+  )
+}
+
+function StatusBar() {
+  const wordCount = useStore((s) => s.wordCount)
+  const dirty = useStore((s) => s.dirty)
+  const activePath = useStore((s) => s.activePath)
+  const conflict = useStore((s) => s.conflict)
+  const saveError = useStore((s) => s.saveError)
+  const [review, setReview] = useState(false)
+  const [copyStatus, setCopyStatus] = useState('')
+  useEffect(() => {
+    if (!copyStatus) return
+    const timeout = setTimeout(() => setCopyStatus(''), 2000)
+    return () => clearTimeout(timeout)
+  }, [copyStatus])
+  if (!activePath) return null
+
+  async function copyContext() {
+    const view = editorView
+    if (!activePath || !view) return
+    const { from, to } = view.state.selection.main
+    const doc = view.state.doc
+    const first = doc.lineAt(from).number
+    const last = doc.lineAt(Math.max(from, to - 1)).number
+    const heading = extractOutline(doc.toString()).findLast((item) => item.line <= first)?.text
+    const location = activePath + ':' + first + (first === last ? '' : '-' + last)
+    const lines = [location, heading ? 'Heading: ' + heading : '', doc.sliceString(from, to)]
+    try {
+      await navigator.clipboard.writeText(lines.filter(Boolean).join('\n\n'))
+      setCopyStatus('Copied')
+    } catch {
+      setCopyStatus('Copy failed')
+    }
+  }
+
+  return (
+    <footer className="status-bar">
+      <button className="link-btn" onMouseDown={(event) => event.preventDefault()} onClick={() => void copyContext()}>
+        {copyStatus || 'Copy AI context'}
+      </button>
+      {conflict ? (
+        <button className="link-btn" onClick={() => setReview(true)}>Review external change</button>
+      ) : saveError ? (
+        <button className="link-btn" title={saveError} onClick={() => void useStore.getState().saveNow()}>
+          Save failed · Retry
+        </button>
+      ) : <span>{dirty ? 'Editing…' : 'Saved'}</span>}
+      <span>{wordCount} {wordCount === 1 ? 'word' : 'words'}</span>
+      {conflict && review && <ConflictReview disk={conflict.disk} close={() => setReview(false)} />}
+    </footer>
+  )
+}
+
+function ConflictReview({ disk, close }: { disk: string | null; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [draft, setDraft] = useState(() => editorView?.state.doc.toString() ?? '')
+  useEffect(() => { dialog.current?.showModal() }, [])
+
+  return (
+    <dialog className="conflict-review" ref={dialog} onCancel={close} aria-labelledby="conflict-title">
+      <h2 id="conflict-title">{disk === null ? 'The note was removed from disk' : 'The note changed on disk'}</h2>
+      <p>Autosave paused. {disk === null ? 'Copy your draft before closing the note.' : 'Compare the versions and edit your draft to merge them.'}</p>
+      <div className="conflict-versions">
+        <label>Your draft
+          <textarea value={draft} onChange={(event) => setDraft(event.target.value)} />
+        </label>
+        {disk !== null && <label>On disk<textarea value={disk} readOnly /></label>}
+      </div>
+      <div className="conflict-actions">
+        <button className="btn" onClick={close}>Cancel</button>
+        <button className="btn" onClick={() => {
+          useStore.getState().resolveConflict('reload')
+          close()
+        }}>{disk === null ? 'Discard draft' : 'Discard draft and reload'}</button>
+        {disk !== null && <button className="btn primary" onClick={() => {
+          useStore.getState().resolveConflict('merge', draft)
+          close()
+        }}>Save merged draft</button>}
+      </div>
+    </dialog>
+  )
+}
+
+function Welcome() {
+  const pendingVault = useStore((s) => s.pendingVault)
+  const vaultName = useStore((s) => s.vaultName)
+  const openVault = useStore((s) => s.openVault)
+  const reopenVault = useStore((s) => s.reopenVault)
+
+  return (
+    <div className="welcome">
+      <h1>Memo</h1>
+      <p className="tagline">Markdown research notes with live math.</p>
+      <div className="welcome-actions">
+        {pendingVault && (
+          <button className="btn primary" onClick={() => void reopenVault()}>
+            Reopen “{vaultName}”
+          </button>
+        )}
+        {supported && (
+          <button className="btn primary" onClick={() => void openVault()}>Open folder</button>
+        )}
+      </div>
+      {!supported && <p className="unsupported">Use desktop Chrome or Edge to open a local folder.</p>}
+      <div className="welcome-foot">
+        <p>Notes stay in the folder you choose.</p>
+      </div>
+    </div>
+  )
+}

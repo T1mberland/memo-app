@@ -1,0 +1,44 @@
+{
+  "name": "memo",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "test:search": "esbuild src/search.test.mjs --bundle --platform=node --format=esm --packages=external --outfile=.searchtest.mjs --log-level=error && node .searchtest.mjs; code=$?; rm -f .searchtest.mjs; exit $code",
+    "test:sort": "esbuild src/sort.test.mjs --bundle --platform=node --format=esm --packages=external --outfile=.sorttest.mjs --log-level=error && node .sorttest.mjs; code=$?; rm -f .sorttest.mjs; exit $code",
+    "test:codeblock": "esbuild src/codeBlock.test.mjs --bundle --platform=node --format=esm --packages=external --outfile=.codeblocktest.mjs --log-level=error && node .codeblocktest.mjs; code=$?; rm -f .codeblocktest.mjs; exit $code",
+    "test:layout": "node src/layout.test.mjs",
+    "test": "npm run test:search && npm run test:sort && npm run test:codeblock"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.10.4",
+    "@codemirror/lang-markdown": "^6.5.1",
+    "@codemirror/language": "^6.12.4",
+    "@codemirror/state": "^6.7.1",
+    "@codemirror/view": "^6.43.7",
+    "@lezer/highlight": "^1.2.3",
+    "@lezer/markdown": "^1.8.3",
+    "katex": "^0.19.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "reicon-react": "^1.1.302",
+    "zustand": "^5.0.14"
+  },
+  "devDependencies": {
+    "@types/katex": "^0.16.8",
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.4",
+    "esbuild": "^0.28.2",
+    "oxlint": "^1.75.0",
+    "playwright-core": "^1.65.2",
+    "typescript": "~6.0.2",
+    "vite": "^8.2.0"
+  }
+}

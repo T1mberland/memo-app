@@ -1,0 +1,89 @@
+import { syntaxTree } from '@codemirror/language'
+import { StateField, type EditorState, type Range } from '@codemirror/state'
+import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
+
+let renderer: Promise<typeof import('katex')> | undefined
+
+function loadRenderer() {
+  return renderer ??= Promise.all([import('katex'), import('katex/dist/katex.min.css')])
+    .then(([katex]) => katex)
+    .catch((err: unknown) => {
+      renderer = undefined
+      throw err
+    })
+}
+
+class MathWidget extends WidgetType {
+  readonly source: string
+  readonly display: boolean
+  readonly raw: string
+
+  constructor(source: string, display: boolean, raw: string) {
+    super()
+    this.source = source
+    this.display = display
+    this.raw = raw
+  }
+
+  eq(other: MathWidget) {
+    return this.raw === other.raw && this.display === other.display
+  }
+
+  toDOM(view: EditorView) {
+    const host = document.createElement('span')
+    host.className = this.display ? 'memo-display-math' : 'memo-inline-math'
+    host.textContent = this.raw
+    void loadRenderer().then(({ default: katex }) => {
+      katex.render(this.source, host, {
+        displayMode: this.display,
+        trust: false,
+        throwOnError: true,
+        maxExpand: 1000,
+        maxSize: 50,
+        macros: { '\\Tr': '\\operatorname{Tr}', '\\Var': '\\operatorname{Var}' },
+      })
+      view.requestMeasure()
+    }).catch(() => {
+      host.textContent = this.raw
+    })
+    return host
+  }
+
+  ignoreEvent() {
+    return false
+  }
+}
+
+export function mathDecoration(state: EditorState, from: number, to: number, display: boolean) {
+  if (state.selection.ranges.some((range) => range.from <= to && range.to >= from)) return null
+  const raw = state.doc.sliceString(from, to)
+  const delimiter = raw.startsWith('$$') || raw.startsWith('\\') ? 2 : 1
+  const standalone = !state.doc.sliceString(state.doc.lineAt(from).from, from).trim() &&
+    !state.doc.sliceString(to, state.doc.lineAt(to).to).trim()
+  return Decoration.replace({
+    widget: new MathWidget(raw.slice(delimiter, -delimiter).trim(), display, raw),
+    block: display && (standalone || raw.includes('\n')),
+  }).range(from, to)
+}
+
+function buildDisplay(state: EditorState): DecorationSet {
+  const decorations: Range<Decoration>[] = []
+  syntaxTree(state).iterate({
+    enter(node) {
+      if (node.name !== 'DisplayMath') return
+      const decoration = mathDecoration(state, node.from, node.to, true)
+      if (decoration) decorations.push(decoration)
+      return false
+    },
+  })
+  return Decoration.set(decorations, true)
+}
+
+export const displayMath = StateField.define({
+  create: buildDisplay,
+  update(value, tr) {
+    return tr.selection || tr.docChanged || syntaxTree(tr.startState) !== syntaxTree(tr.state)
+      ? buildDisplay(tr.state) : value
+  },
+  provide: (field) => EditorView.decorations.from(field),
+})

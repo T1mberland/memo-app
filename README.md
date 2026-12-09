@@ -1,0 +1,54 @@
+# Memo
+
+Memo is a local Markdown editor for research notes. Open a folder in desktop
+Chrome or Edge and edit its .md files in place. An existing Obsidian vault works
+as a folder of notes. Memo's frontend is static and runs in the browser.
+
+## Run
+
+    npm ci
+    npm run dev
+
+Open the localhost address that Vite prints and choose **Open folder**. To serve
+a production build, run npm run build and serve dist/ over HTTPS or localhost.
+
+## Math and agent workflows
+
+- Inline math accepts $…$ and \(…\). Display math accepts $$…$$ and \[…\].
+  Move the cursor into the formula to edit its source. KaTeX loads on demand.
+  The \Tr and \Var macros are available in all notes.
+- Open the same folder in your agent. **Copy AI context** copies the note's
+  relative path, line range, enclosing heading, and selected source.
+- Memo reloads clean notes changed on disk when the window regains focus.
+  If disk contents change while a draft is unsaved, autosave pauses. Use
+  **Review external change** to compare both versions and save a merge or
+  reload the disk version. For an externally deleted note, copy the draft
+  from the review before discarding it.
+- The browser checks the disk version before publishing a staged write. An
+  external process can still race the moment the browser commits the write.
+
+## Editor and navigation
+
+- Ctrl+K or Cmd+K searches filenames and note text. The outline jumps to
+  headings. Use Ctrl+\ or Cmd+\ to toggle the sidebar.
+- Wikilinks can open or create notes. Relative image links, image embeds,
+  tables, and task lists render inline.
+- The file tree supports renaming, dragging, sorting, and pinning notes.
+  An Untitled note takes its name from its first H1 once the heading is written.
+- Press Enter on a blank line at the end of a fenced code block to leave it.
+  Settings include themes and tab width.
+
+## Development
+
+    npm run lint
+    npm test
+    npm run build
+    npx playwright-core install chromium
+    npm run test:layout
+
+Set MEMO_CHROMIUM to use an existing Chromium executable for the browser test.
+
+Memo is based on [mdd](https://github.com/vladzima/mdd) by Vlad Arbatov.
+The original MIT license is retained in LICENSE.
+
+The original editor was inspired by [writer-computer](https://github.com/joelbqz/writer-computer).

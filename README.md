@@ -29,6 +29,8 @@ a production build, run npm run build and serve dist/ over HTTPS or localhost.
 
 ## Editor and navigation
 
+- Type [[ to search for a note at the cursor. Use the arrow keys and Enter
+  or click a suggestion. Escape closes the list.
 - The title above a note shows its filename without .md. Edit the title to
   rename the file, then press Enter or leave the field. Escape cancels.
 

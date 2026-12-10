@@ -16,6 +16,7 @@
     "test": "npm run test:search && npm run test:sort && npm run test:codeblock"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.10.4",
     "@codemirror/lang-markdown": "^6.5.1",
     "@codemirror/language": "^6.12.4",

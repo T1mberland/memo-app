@@ -13,6 +13,7 @@ import { mathSyntax } from './mathSyntax'
 import { displayMath } from './mathPreview'
 import { useStore } from './store'
 import { tell } from './dialog'
+import { wikilinkCompletion } from './wikilinkCompletion'
 import { setEditorView } from './viewRef'
 
 const mono = "ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace"
@@ -82,6 +83,7 @@ export function Editor() {
           syntaxHighlighting(markdownHighlight),
           livePreview,
           displayMath,
+          wikilinkCompletion,
           imageDrop,
           theme,
           EditorView.updateListener.of((u) => {

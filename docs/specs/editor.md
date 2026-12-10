@@ -42,6 +42,10 @@ The title field above the editor displays the filename without .md. Editing
 the field renames the file. Press Enter or leave the field to apply, or press
 Escape to cancel. The title field is separate from Markdown contents.
 
+Typing [[ shows note suggestions under the cursor. Filter by filename or
+path, and select with the arrow keys and Enter or click a result. Nested
+notes use vault-relative targets to disambiguate duplicate names.
+
 # Tasks
 
 - [x] EDIT-005 Exit a fenced code block with Enter on a blank tail line
@@ -67,3 +71,5 @@ Escape to cancel. The title field is separate from Markdown contents.
 - [x] EDIT-013 Copy unqualified Vim yanks to the system clipboard
 
 - [x] EDIT-014 Show an editable filename above each note
+
+- [x] EDIT-015 Complete wikilinks from vault notes

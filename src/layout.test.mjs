@@ -939,6 +939,24 @@ try {
   await waitFor(() => noteTitle.inputValue(), (value) => value === 'Research title', 'title hides the extension')
   await noteTabs.getByRole('button', { name: 'Research title', exact: true }).waitFor()
 
+  await lo.click('.sidebar-header [title="Settings"]')
+  await lo.getByRole('checkbox', { name: 'Vim mode' }).check()
+  await lo.keyboard.press('Escape')
+  await lo.waitForSelector('.cm-vim-panel')
+  await lo.keyboard.press('i')
+  await lo.keyboard.type('[[Untit')
+  const candidate = lo.getByRole('option', { name: /Untitled.*Research\/Notes/ })
+  await candidate.waitFor()
+  await lo.keyboard.press('Enter')
+  await lo.keyboard.type('jk')
+  await lo.keyboard.type(':w')
+  await lo.keyboard.press('Enter')
+  await waitFor(
+    () => disk(lo, 'read', 'Research title.md'),
+    (text) => text.includes('[[Research/Notes/Untitled]]'),
+    'Vim Insert mode accepts a vault-relative wikilink completion',
+  )
+
   if (process.env.SHOTS) {
     const shot = (page, name) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
     // the phone rename test leaves the drawer open

@@ -1,5 +1,5 @@
 import { copyCodeButton } from './copyCode'
-import { mathDecoration } from './mathPreview'
+import { mathDecoration, renderMath } from './mathPreview'
 // Live preview: markdown renders styled with syntax marks hidden; the element
 // under the cursor/selection reveals its source (writer.computer / Obsidian style).
 
@@ -15,6 +15,7 @@ import {
 } from '@codemirror/view'
 import { openWikilink, resolveAsset, resolveNoteEmbed } from './store'
 import { IMAGE_EXT } from './vault'
+import type { SyntaxNode } from '@lezer/common'
 
 // Elements whose entire source is shown while the selection touches them.
 const CONTAINERS = new Set([
@@ -381,38 +382,72 @@ function inlineMd(cell: string): string {
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '<span class="cm-table-link">$1</span>')
 }
 
+function renderTableCell(element: HTMLElement, cell: SyntaxNode, tableFrom: number, source: string, view: EditorView) {
+  const cellSource = source.slice(cell.from - tableFrom, cell.to - tableFrom)
+  const formulas: { raw: string; display: boolean }[] = []
+  let marker = '⁂'
+  while (cellSource.includes(marker)) marker += '⁂'
+  let offset = 0
+  let marked = ''
+  cell.cursor().iterate((node) => {
+    const display = node.name === 'DisplayMath'
+    if (!display && node.name !== 'InlineMath') return
+    const from = node.from - cell.from
+    const to = node.to - cell.from
+    marked += cellSource.slice(offset, from) + marker + formulas.length + marker
+    formulas.push({ raw: cellSource.slice(from, to).replace(/\\\|/g, '|'), display })
+    offset = to
+    return false
+  })
+  const rendered = inlineMd((marked + cellSource.slice(offset)).replace(/\\\|/g, '|'))
+  element.innerHTML = rendered.replace(new RegExp(marker + '(\\d+)' + marker, 'g'), '<span data-formula="$1"></span>')
+  for (const host of element.querySelectorAll<HTMLElement>('[data-formula]')) {
+    const { raw, display } = formulas[Number(host.dataset.formula)]
+    host.className = display ? 'memo-display-math' : 'memo-inline-math'
+    void renderMath(host, raw, display).then(() => view.requestMeasure())
+  }
+}
+
 class TableWidget extends WidgetType {
   readonly source: string
-  readonly from: number
-  constructor(source: string, from: number) {
+  readonly node: SyntaxNode
+  constructor(source: string, node: SyntaxNode) {
     super()
     this.source = source
-    this.from = from
+    this.node = node
   }
   eq(other: TableWidget) {
-    return other.source === this.source && other.from === this.from
+    return other.source === this.source && other.node.from === this.node.from
   }
   toDOM(view: EditorView) {
     const wrap = document.createElement('div')
     wrap.className = 'cm-table-wrap'
-    const rows = this.source
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean)
-      // ponytail: naive cell split; escaped \| and | inside inline code will mis-split
-      .map((l) => l.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim()))
-    const aligns = (rows[1] ?? []).map((c) =>
-      /^:-+:$/.test(c) ? 'center' : /^-+:$/.test(c) ? 'right' : '',
-    )
+    const rows = [this.node.getChild('TableHeader'), ...this.node.getChildren('TableRow')]
+    const delimiter = this.node.getChild('TableDelimiter')
+    const aligns = delimiter
+      ? this.source.slice(delimiter.from - this.node.from, delimiter.to - this.node.from)
+        .trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim())
+      : []
     const table = document.createElement('table')
     table.className = 'cm-table'
-    rows.forEach((cells, i) => {
-      if (i === 1) return // delimiter row
+    rows.forEach((row, i) => {
+      if (!row) return
       const tr = document.createElement('tr')
-      cells.forEach((cell, j) => {
+      const cells = row.getChildren('TableCell')
+      const separators = row.getChildren('TableDelimiter')
+        .filter((mark) => mark.from !== row.from && mark.to !== row.to)
+      const boundaries = [...separators.map((mark) => mark.from), row.to]
+      let nextCell = 0
+      boundaries.forEach((end, j) => {
         const el = document.createElement(i === 0 ? 'th' : 'td')
-        el.innerHTML = inlineMd(cell)
-        if (aligns[j]) el.style.textAlign = aligns[j]
+        const cell = cells[nextCell]
+        if (cell && cell.from < end) {
+          renderTableCell(el, cell, this.node.from, this.source, view)
+          nextCell++
+        }
+        const align = aligns[j] ?? ''
+        if (/^:-+:$/.test(align)) el.style.textAlign = 'center'
+        else if (/^-+:$/.test(align)) el.style.textAlign = 'right'
         tr.appendChild(el)
       })
       table.appendChild(tr)
@@ -420,7 +455,7 @@ class TableWidget extends WidgetType {
     wrap.appendChild(table)
     wrap.onmousedown = (e) => {
       e.preventDefault()
-      view.dispatch({ selection: { anchor: this.from } })
+      view.dispatch({ selection: { anchor: this.node.from } })
       view.focus()
     }
     return wrap
@@ -445,7 +480,7 @@ function buildBlocks(state: EditorState): DecorationSet {
       if (node.from !== startLine.from || node.to !== endLine.to) return false
       decos.push(
         Decoration.replace({
-          widget: new TableWidget(state.doc.sliceString(node.from, node.to), node.from),
+          widget: new TableWidget(state.doc.sliceString(node.from, node.to), node.node),
           block: true,
         }).range(node.from, node.to),
       )

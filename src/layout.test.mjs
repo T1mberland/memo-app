@@ -991,6 +991,9 @@ try {
     'https://example.org/plain and [Labeled](https://example.org/labeled)', '',
     'Ungrouped $\\mathbb Q$ and padded $ \\mathbb Q $.', '',
     'FENCEjs', 'const message = "Memo"', 'FENCE', '',
+    '| $\\mathbb Q$ | Text |', '| --- | ---: |',
+    '| **\\(x^2\\)** | a \\| b |',
+    '| $$y^2$$ | test |', '| | Last cell |', '',
   ].join('\n').replaceAll('FENCE', String.fromCharCode(96).repeat(3)))
   await lo.evaluate(() => window.dispatchEvent(new Event('focus')))
   await lo.locator('.tree [data-path="Render.md"]').click()
@@ -1005,7 +1008,7 @@ try {
   assert.equal(linkTab.url(), 'https://example.org/plain')
   await linkTab.close()
   await lo.bringToFront()
-  await waitFor(() => lo.locator('.memo-inline-math .katex annotation').allTextContents(),
+  await waitFor(() => lo.locator('.cm-line .memo-inline-math .katex annotation').allTextContents(),
     (values) => values.filter((value) => value.includes('mathbb Q')).length === 2,
     'ungrouped TeX renders with and without padding')
   await lo.waitForSelector('.memo-math-error:has-text("LaTeX error")')
@@ -1029,6 +1032,17 @@ try {
   await lo.getByRole('checkbox', { name: 'Code syntax highlighting' }).uncheck()
   await lo.keyboard.press('Escape')
   await lo.waitForSelector('.memo-code-keyword', { state: 'detached' })
+
+  const mathTable = lo.locator('.cm-table')
+  await mathTable.scrollIntoViewIfNeeded()
+  await mathTable.locator('th .katex').waitFor()
+  await mathTable.locator('td strong .katex').waitFor()
+  await mathTable.locator('td .katex-display').waitFor()
+  assert.equal(await mathTable.locator('td').nth(1).textContent(), 'a | b')
+  assert.deepEqual(await mathTable.locator('tr').last().locator('td').allTextContents(), ['', 'Last cell'])
+  await mathTable.locator('td').first().click()
+  await mathTable.waitFor({ state: 'detached' })
+  assert.match(await lo.locator('.cm-content').textContent(), /\| --- \| ---: \|/)
 
   if (process.env.SHOTS) {
     const shot = (page, name) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })

@@ -53,6 +53,8 @@ the formula source. Fenced code syntax highlighting is a vault preference.
 HTTP and HTTPS links are clickable in preview. Inline dollar math accepts
 padding around TeX commands such as \mathbb Q.
 
+Table previews render LaTeX formulas in header and body cells.
+
 # Tasks
 
 - [x] EDIT-005 Exit a fenced code block with Enter on a blank tail line
@@ -86,3 +88,5 @@ padding around TeX commands such as \mathbb Q.
 - [x] EDIT-017 Keep the outline up to date when saving manually
 
 - [x] EDIT-018 Open web links and render ungrouped LaTeX arguments
+
+- [x] EDIT-019 Render math in Markdown table cells

@@ -49,6 +49,10 @@ a production build, run npm run build and serve dist/ over HTTPS or localhost.
 
 ## Workspace preferences
 
+Memo saves preferences in .memo/settings.json inside the vault. The first
+time a vault has no settings file, Memo imports existing browser preferences.
+An existing vault settings file takes precedence.
+
 - Set **New note folder** and **Image attachment folder** in Settings using
   paths relative to the vault. A folder's own New note button uses that folder.
 - Drop local images into a note to save copies in the attachment folder and
@@ -86,7 +90,7 @@ are also available. For example:
     nnoremap H ^
     nnoremap L $
 
-Save the mappings to keep them in this browser. This setting uses the
+Save the mappings to keep them in the vault. This setting uses the
 CodeMirror Vim implementation.
 
 ## Development

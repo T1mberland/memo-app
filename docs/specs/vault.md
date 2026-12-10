@@ -14,6 +14,11 @@ Settings stores vault-relative destinations for new notes and image attachments.
 
 Attachment location can be the root, a specified vault folder, the current note folder, or a subfolder relative to the note.
 
+Vault preferences and sidebar state are stored in .memo/settings.json.
+Memo seeds a missing settings file from legacy browser settings. An existing
+settings file takes precedence. Browser storage retains the folder handle
+and whether the app should reopen it on launch.
+
 # Tasks
 
 - [x] VAULT-001 Keep only the local-folder backend
@@ -22,3 +27,5 @@ Attachment location can be the root, a specified vault folder, the current note 
 - [x] VAULT-003 Set default folders and import image attachments
 
 - [x] VAULT-004 Select attachment folder relative to the current note
+
+- [x] VAULT-005 Save preferences in the vault

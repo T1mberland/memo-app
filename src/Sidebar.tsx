@@ -1,3 +1,4 @@
+import { vaultSettings } from './vaultSettings'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import ChevronRight from 'reicon-react/icons/ChevronRight'
 import CloseCircle from 'reicon-react/icons/CloseCircle'
@@ -227,11 +228,11 @@ function Section({ title, shortcuts, children }: {
   children: React.ReactNode
 }) {
   const key = 'memo:collapsed-section:' + title
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(key) === '1')
+  const [collapsed, setCollapsed] = useState(() => vaultSettings.getItem(key) === '1')
   return (
     <div data-nodrop={shortcuts || undefined}>
       <button className="section-label section-toggle" aria-expanded={!collapsed} onClick={() => {
-        localStorage.setItem(key, collapsed ? '0' : '1')
+        vaultSettings.setItem(key, collapsed ? '0' : '1')
         setCollapsed(!collapsed)
       }}>
         <ChevronRight size={13} className={collapsed ? '' : 'expanded'} />

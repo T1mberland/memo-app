@@ -1,3 +1,4 @@
+import { vaultSettings } from './vaultSettings'
 export const shortcutActions = {
   newNote: 'New note',
   search: 'Search notes',
@@ -15,7 +16,7 @@ export const defaultShortcuts = {
 export type ShortcutAction = keyof typeof shortcutActions
 
 export function shortcut(action: ShortcutAction) {
-  return localStorage.getItem('memo:shortcut:' + action) ?? defaultShortcuts[action]
+  return vaultSettings.getItem('memo:shortcut:' + action) ?? defaultShortcuts[action]
 }
 
 export function keyChord(event: KeyboardEvent) {
@@ -26,7 +27,7 @@ export function keyChord(event: KeyboardEvent) {
 }
 
 export function folderPreference(kind: 'notes' | 'images') {
-  return localStorage.getItem('memo:folder:' + kind) ?? (kind === 'images' ? 'attachments' : '')
+  return vaultSettings.getItem('memo:folder:' + kind) ?? (kind === 'images' ? 'attachments' : '')
 }
 
 export function folderPath(value: string) {
@@ -47,7 +48,7 @@ export const attachmentModes = {
 export type AttachmentMode = keyof typeof attachmentModes
 
 export function attachmentMode(): AttachmentMode {
-  const mode = localStorage.getItem('memo:attachment-mode')
+  const mode = vaultSettings.getItem('memo:attachment-mode')
   return mode && Object.hasOwn(attachmentModes, mode) ? mode as AttachmentMode : 'fixed'
 }
 

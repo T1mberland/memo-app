@@ -1,3 +1,4 @@
+import { hasUnsavedSettings } from './vaultSettings'
 import { keyChord, shortcut } from './preferences'
 import { tell, useDialog } from './dialog'
 import { useEffect, useRef, useState } from 'react'
@@ -69,7 +70,7 @@ export default function App() {
     }
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       const { dirty, parkedDrafts } = useStore.getState()
-      if (dirty || parkedDrafts.size) e.preventDefault()
+      if (dirty || parkedDrafts.size || hasUnsavedSettings()) e.preventDefault()
     }
     window.addEventListener('focus', onFocus)
     window.addEventListener('keydown', onKey, true)

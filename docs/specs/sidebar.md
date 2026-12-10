@@ -13,8 +13,7 @@ and shut folders, Enter to open.
 
 Every note row carries a pin toggle; pinned notes sit in their own section above
 Recent. Dragging within the section reorders it — pins keep that order whatever
-the sort mode — and each vault remembers its own list (Recent, by contrast, is
-global). Search results carry no pin toggle; pinning happens in the tree. A
+the sort mode — and each vault remembers its own list. Recent items are also per vault. Search results carry no pin toggle; pinning happens in the tree. A
 pinned note is not repeated under Recent — the slot goes to a note without
 one-tap access — and resurfaces there once unpinned, if still fresh. The tree
 always lists every note regardless: shortcuts index it, they never replace it.

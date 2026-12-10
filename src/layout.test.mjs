@@ -126,6 +126,15 @@ async function disk(page, operation, filePath, text) {
 
 const exists = (page, ...parts) => disk(page, 'exists', parts.join('/'))
 
+async function readSetting(page, key) {
+  try {
+    return JSON.parse(await disk(page, 'read', '.memo/settings.json')).settings[key]
+  } catch (error) {
+    if (/NotFoundError|NotReadableError/.test(String(error))) return undefined
+    throw error
+  }
+}
+
 async function connect(page) {
   await page.addInitScript(() => {
     window.showDirectoryPicker = async () =>
@@ -201,7 +210,7 @@ try {
   await dragResizer(pad, 240, 400, 350, 400)
   const dragged = await width('.sidebar')(pad)
   assert.ok(Math.abs(dragged - 350) <= 4, `touch drag resized the sidebar (got ${dragged})`)
-  assert.equal(await pad.evaluate(() => localStorage.getItem('mdd:sidebar-width')), '350', 'width persisted')
+  await waitFor(() => readSetting(pad, 'mdd:sidebar-width'), (value) => value === '350', 'width persisted to disk')
 
   // clamps hold on touch too
   await dragResizer(pad, 350, 400, 900, 400)
@@ -432,11 +441,7 @@ try {
   const byDate = rootFiles(await treeOrder(dk))
   const mtimes = await Promise.all(byDate.map((file) => disk(dk, 'mtime', file)))
   assert.deepEqual(mtimes, [...mtimes].sort((a, b) => b - a), 'newest notes sort first')
-  assert.equal(
-    await dk.evaluate(() => localStorage.getItem('mdd:sort')),
-    'date',
-    'sort choice persisted',
-  )
+  await waitFor(() => readSetting(dk, 'mdd:sort'), (value) => value === 'date', 'sort choice persisted to disk')
 
   // manual: drag one note above another and the order is yours to keep
   await dk.click('.sort-menu .icon-btn')
@@ -450,8 +455,10 @@ try {
     (got) => got[0] === second && got[1] === first,
     'the dragged note took the position above',
   )
-  const savedOrder = await dk.evaluate(() => JSON.parse(localStorage.getItem('mdd:manual-order')))
-  assert.ok(savedOrder[''].indexOf(second) < savedOrder[''].indexOf(first), 'order persisted')
+  await waitFor(async () => {
+    const order = JSON.parse(await readSetting(dk, 'mdd:manual-order') ?? '{}')['']
+    return order?.indexOf(second) < order?.indexOf(first)
+  }, Boolean, 'order persisted to disk')
 
   // Recent is a shortcut list, not a place — it must not be draggable
   assert.equal(
@@ -628,6 +635,7 @@ try {
       const walk = async (dir, prefix) => {
         const out = []
         for await (const [name, handle] of dir.entries()) {
+          if (name === '.memo') continue
           out.push(prefix + name + (handle.kind === 'directory' ? '/' : ''))
           if (handle.kind === 'directory') out.push(...(await walk(handle, `${prefix}${name}/`)))
         }
@@ -640,8 +648,10 @@ try {
     })
 
   await lo.goto(origin)
+  await lo.evaluate(() => localStorage.setItem('mdd:tab-size', '4'))
   await lo.click('button:has-text("Open folder")')
   await lo.waitForSelector('.sidebar')
+  assert.equal(await readSetting(lo, 'mdd:tab-size'), '4', 'a missing settings file imports legacy preferences')
 
   await lo.click('.sidebar-header .icon-btn[title="New note"]')
   await lo.waitForSelector('.row.file.active:has-text("Untitled")')
@@ -752,7 +762,7 @@ try {
   assert.equal(await disk(lo, 'read', 'Math.md'), mathText + 'External edit')
   await lo.locator('textarea').nth(0).fill(mathText + 'Merged edits')
   await lo.click('button:has-text("Save merged draft")')
-  await waitFor(() => disk(lo, 'read', 'Math.md'), (text) => text === mathText + 'Merged edits', 'reviewed merge saves')
+  await waitFor(() => disk(lo, 'read', 'Math.md').catch(() => null), (text) => text === mathText + 'Merged edits', 'reviewed merge saves')
 
   await lo.locator('.cm-content').focus()
   await lo.keyboard.press('Control+End')
@@ -956,6 +966,16 @@ try {
     (text) => text.includes('[[Research/Notes/Untitled]]'),
     'Vim Insert mode accepts a vault-relative wikilink completion',
   )
+
+  await waitFor(() => readSetting(lo, 'mdd:theme'), (value) => value === 'vesper', 'theme is in the vault settings file')
+  await lo.evaluate(() => {
+    localStorage.setItem('mdd:theme', 'light')
+    localStorage.setItem('memo:vim-enabled', 'false')
+  })
+  await lo.reload()
+  await lo.waitForSelector('.cm-vim-panel')
+  assert.equal(await lo.locator('html').getAttribute('data-theme'), 'vesper', 'vault settings win on reload')
+  assert.equal(await readSetting(lo, 'memo:vim-enabled'), 'true')
 
   if (process.env.SHOTS) {
     const shot = (page, name) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })

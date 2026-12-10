@@ -1,3 +1,4 @@
+import { vaultSettings, loadVaultSettings, flushVaultSettings } from './vaultSettings'
 import { folderPreference } from './preferences'
 import { defaultVimMappings, parseVimMappings } from './vimMappings'
 import { create } from 'zustand'
@@ -34,13 +35,13 @@ const OUTLINE_WIDTH = 'mdd:outline-width'
 const COLLAPSED = 'mdd:collapsed-dirs'
 const SORT = 'mdd:sort'
 const MANUAL_ORDER = 'mdd:manual-order'
-const PINNED = 'mdd:pinned' // { [vault name]: pinned paths } — pins persist per vault
+const PINNED = 'mdd:pinned'
 
 export const THEMES = ['system', 'light', 'dark', 'vesper'] as const
 export type Theme = (typeof THEMES)[number]
 
 function storedTheme(): Theme {
-  const t = localStorage.getItem(THEME)
+  const t = vaultSettings.getItem(THEME)
   return (THEMES as readonly string[]).includes(t ?? '') ? (t as Theme) : 'system'
 }
 
@@ -111,7 +112,7 @@ export function autoName(text: string): string | null {
 
 function storedStrings(key: string): string[] {
   try {
-    const v = JSON.parse(localStorage.getItem(key) ?? '[]')
+    const v = JSON.parse(vaultSettings.getItem(key) ?? '[]')
     return Array.isArray(v) ? v.filter((p) => typeof p === 'string') : []
   } catch {
     return []
@@ -119,13 +120,13 @@ function storedStrings(key: string): string[] {
 }
 
 function storedSort(): Sort {
-  const s = localStorage.getItem(SORT)
+  const s = vaultSettings.getItem(SORT)
   return (SORTS as readonly string[]).includes(s ?? '') ? (s as Sort) : 'name'
 }
 
 function storedOrder(): ManualOrder {
   try {
-    const v: unknown = JSON.parse(localStorage.getItem(MANUAL_ORDER) ?? '{}')
+    const v: unknown = JSON.parse(vaultSettings.getItem(MANUAL_ORDER) ?? '{}')
     if (!v || typeof v !== 'object' || Array.isArray(v)) return {}
     const out: ManualOrder = {}
     for (const [dir, paths] of Object.entries(v as Record<string, unknown>)) {
@@ -137,21 +138,31 @@ function storedOrder(): ManualOrder {
   }
 }
 
-// Pins are keyed by the vault's name — the only identity a vault has here — so
-// two local folders that share a name share their pins. Accepted as an edge case.
-function pinnedMap(): Record<string, unknown> {
+function storedPreferences() {
+  const mappings = vaultSettings.getItem(VIM_MAPPINGS)
+  let vimMappings = defaultVimMappings
   try {
-    const v: unknown = JSON.parse(localStorage.getItem(PINNED) ?? '{}')
-    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {}
+    if (mappings !== null) {
+      parseVimMappings(mappings)
+      vimMappings = mappings
+    }
   } catch {
-    return {}
+    // A hand-edited settings file can contain unsupported Vim mappings.
   }
-}
-
-function pinnedFor(vaultName: string): string[] {
-  const paths = pinnedMap()[vaultName]
-  // deduped: a duplicate would render twice and collide as a React key
-  return Array.isArray(paths) ? [...new Set(paths.filter((p): p is string => typeof p === 'string'))] : []
+  return {
+    recents: storedStrings(RECENTS),
+    sidebarOpen: vaultSettings.getItem(SIDEBAR_OPEN) !== '0',
+    sidebarWidth: Number(vaultSettings.getItem(SIDEBAR_WIDTH)) || 240,
+    outlineWidth: Number(vaultSettings.getItem(OUTLINE_WIDTH)) || 210,
+    collapsedDirs: new Set(storedStrings(COLLAPSED)),
+    vimEnabled: vaultSettings.getItem(VIM_ENABLED) === 'true',
+    vimMappings,
+    tabSize: vaultSettings.getItem(TAB_SIZE) === '4' ? 4 : 2,
+    theme: storedTheme(),
+    sort: storedSort(),
+    manualOrder: storedOrder(),
+    pinned: [...new Set(storedStrings(PINNED))],
+  }
 }
 
 interface TabDraft {
@@ -230,27 +241,30 @@ interface Store {
 }
 
 export const useStore = create<Store>()((set, get) => {
+  let initialized = false
+
   async function activate(vault: Vault) {
+    await loadVaultSettings(vault)
     assetCache.clear() // object URLs from a previous vault would serve the wrong files
     forgetSearchCache()
-    set({ vault, pendingVault: null, vaultName: vault.name, pinned: pinnedFor(vault.name) })
+    set({ vault, pendingVault: null, vaultName: vault.name, ...storedPreferences() })
     await get().refreshTree()
-    const last = localStorage.getItem(LAST_FILE)
-    if (last) await get().openFile(last).catch(() => localStorage.removeItem(LAST_FILE))
+    const last = vaultSettings.getItem(LAST_FILE)
+    if (last) await get().openFile(last).catch(() => vaultSettings.removeItem(LAST_FILE))
   }
 
   function setRecents(recents: string[]) {
-    localStorage.setItem(RECENTS, JSON.stringify(recents))
+    vaultSettings.setItem(RECENTS, JSON.stringify(recents))
     set({ recents })
   }
 
   function setManualOrder(manualOrder: ManualOrder) {
-    localStorage.setItem(MANUAL_ORDER, JSON.stringify(manualOrder))
+    vaultSettings.setItem(MANUAL_ORDER, JSON.stringify(manualOrder))
     set({ manualOrder })
   }
 
   function setPinned(pinned: string[]) {
-    localStorage.setItem(PINNED, JSON.stringify({ ...pinnedMap(), [get().vaultName]: pinned }))
+    vaultSettings.setItem(PINNED, JSON.stringify(pinned))
     set({ pinned })
   }
 
@@ -277,18 +291,18 @@ export const useStore = create<Store>()((set, get) => {
     const collapsed = new Set(
       [...collapsedDirs].map((p) => (under(p) ? moved(p) : p)).filter(keep),
     )
-    localStorage.setItem(COLLAPSED, JSON.stringify([...collapsed]))
+    vaultSettings.setItem(COLLAPSED, JSON.stringify([...collapsed]))
     set({ collapsedDirs: collapsed })
 
     if (!activePath || !under(activePath)) return
     const next = moved(activePath)
     if (next) {
-      localStorage.setItem(LAST_FILE, next)
+      vaultSettings.setItem(LAST_FILE, next)
       set({ activePath: next })
       return
     }
     liveText = null
-    localStorage.removeItem(LAST_FILE)
+    vaultSettings.removeItem(LAST_FILE)
     set({
       activePath: null,
       doc: '',
@@ -317,24 +331,15 @@ export const useStore = create<Store>()((set, get) => {
     wordCount: 0,
     outline: [],
     outlineActive: null,
-    recents: storedStrings(RECENTS),
-    sidebarOpen: localStorage.getItem(SIDEBAR_OPEN) !== '0',
-    sidebarWidth: Number(localStorage.getItem(SIDEBAR_WIDTH)) || 240,
-    outlineWidth: Number(localStorage.getItem(OUTLINE_WIDTH)) || 210,
-    collapsedDirs: new Set(storedStrings(COLLAPSED)),
+    ...storedPreferences(),
     settingsOpen: false,
-    vimEnabled: localStorage.getItem(VIM_ENABLED) === 'true',
-    vimMappings: localStorage.getItem(VIM_MAPPINGS) ?? defaultVimMappings,
-    tabSize: localStorage.getItem(TAB_SIZE) === '4' ? 4 : 2,
-    theme: storedTheme(),
-    sort: storedSort(),
-    manualOrder: storedOrder(),
-    pinned: [],
     renamingRow: null,
     drag: null,
     dropAt: null,
 
     init: async () => {
+      if (initialized) return
+      initialized = true
       const mode = localStorage.getItem(VAULT_MODE) ?? 'local'
       const restored = await restoreVault()
       if (!restored) return
@@ -367,9 +372,15 @@ export const useStore = create<Store>()((set, get) => {
         void tell('Save or resolve the drafts in the other tabs before closing the folder.')
         return
       }
+      try {
+        await flushVaultSettings()
+      } catch (error) {
+        void tell(error)
+        return
+      }
+      if (get().dirty) return
       ++openRequest
       localStorage.setItem(VAULT_MODE, 'none')
-      localStorage.removeItem(LAST_FILE)
       liveText = null
       set({
         vault: null,
@@ -436,7 +447,7 @@ export const useStore = create<Store>()((set, get) => {
       clearTimeout(saveTimer)
       liveText = text
       savedText = draft?.saved ?? text
-      localStorage.setItem(LAST_FILE, path)
+      vaultSettings.setItem(LAST_FILE, path)
       setRecents([path, ...current.recents.filter((p) => p !== path)].slice(0, 5))
       set({
         activePath: path,
@@ -473,7 +484,7 @@ export const useStore = create<Store>()((set, get) => {
       set({ tabs: remaining })
       if (activePath !== path) return
       liveText = null
-      localStorage.removeItem(LAST_FILE)
+      vaultSettings.removeItem(LAST_FILE)
       set({ activePath: null, doc: '', wordCount: 0, outline: [], outlineActive: null })
       const neighbor = remaining[Math.min(index, remaining.length - 1)]
       if (neighbor) await get().openFile(neighbor)
@@ -544,7 +555,7 @@ export const useStore = create<Store>()((set, get) => {
         outline: extractOutline(text),
       })
       if (deleted) {
-        localStorage.removeItem(LAST_FILE)
+        vaultSettings.removeItem(LAST_FILE)
         void get().refreshTree().catch(() => {})
       } else if (choice === 'merge') void get().saveNow()
     },
@@ -628,7 +639,7 @@ export const useStore = create<Store>()((set, get) => {
     setRenaming: (row) => set({ renamingRow: row }),
 
     setSort: (sort) => {
-      localStorage.setItem(SORT, sort)
+      vaultSettings.setItem(SORT, sort)
       set({ sort })
     },
 
@@ -709,7 +720,7 @@ export const useStore = create<Store>()((set, get) => {
       }
       liveText = text
       savedText = text ?? ''
-      if (text === null) localStorage.removeItem(LAST_FILE)
+      if (text === null) vaultSettings.removeItem(LAST_FILE)
       set({
         activePath: text === null ? null : activePath,
         tabs: text === null ? current.tabs.filter((tab) => tab !== activePath) : current.tabs,
@@ -732,17 +743,17 @@ export const useStore = create<Store>()((set, get) => {
 
     toggleSidebar: () => {
       const open = !get().sidebarOpen
-      localStorage.setItem(SIDEBAR_OPEN, open ? '1' : '0')
+      vaultSettings.setItem(SIDEBAR_OPEN, open ? '1' : '0')
       set({ sidebarOpen: open })
     },
 
     setSidebarWidth: (width) => {
-      localStorage.setItem(SIDEBAR_WIDTH, String(width))
+      vaultSettings.setItem(SIDEBAR_WIDTH, String(width))
       set({ sidebarWidth: width })
     },
 
     setOutlineWidth: (width) => {
-      localStorage.setItem(OUTLINE_WIDTH, String(width))
+      vaultSettings.setItem(OUTLINE_WIDTH, String(width))
       set({ outlineWidth: width })
     },
 
@@ -750,30 +761,30 @@ export const useStore = create<Store>()((set, get) => {
       const collapsed = new Set(get().collapsedDirs)
       if (collapsed.has(path)) collapsed.delete(path)
       else collapsed.add(path)
-      localStorage.setItem(COLLAPSED, JSON.stringify([...collapsed]))
+      vaultSettings.setItem(COLLAPSED, JSON.stringify([...collapsed]))
       set({ collapsedDirs: collapsed })
     },
 
     setSettingsOpen: (open) => set({ settingsOpen: open }),
 
     setVimEnabled: (enabled) => {
-      localStorage.setItem(VIM_ENABLED, String(enabled))
+      vaultSettings.setItem(VIM_ENABLED, String(enabled))
       set({ vimEnabled: enabled })
     },
 
     setVimMappings: (source) => {
       parseVimMappings(source)
-      localStorage.setItem(VIM_MAPPINGS, source)
+      vaultSettings.setItem(VIM_MAPPINGS, source)
       set({ vimMappings: source })
     },
 
     setTabSize: (size) => {
-      localStorage.setItem(TAB_SIZE, String(size))
+      vaultSettings.setItem(TAB_SIZE, String(size))
       set({ tabSize: size })
     },
 
     setTheme: (theme) => {
-      localStorage.setItem(THEME, theme)
+      vaultSettings.setItem(THEME, theme)
       set({ theme })
     },
   }

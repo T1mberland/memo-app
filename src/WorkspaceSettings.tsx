@@ -1,3 +1,4 @@
+import { vaultSettings, flushVaultSettings } from './vaultSettings'
 import { useState } from 'react'
 import { attachmentMode, attachmentModes, type AttachmentMode, folderPath, folderPreference, keyChord, shortcut, shortcutActions, defaultShortcuts, type ShortcutAction } from './preferences'
 
@@ -14,7 +15,7 @@ export function WorkspaceSettings() {
   const [error, setError] = useState('')
 
   return (
-    <form className="workspace-settings" onSubmit={(event) => {
+    <form className="workspace-settings" onSubmit={async (event) => {
       event.preventDefault()
       try {
         const paths = { notes: folderPath(notes), images: mode === 'fixed' || mode === 'subfolder' ? folderPath(images) : folderPreference('images') }
@@ -22,9 +23,10 @@ export function WorkspaceSettings() {
         const assigned = actions.map((action) => bindings[action]).filter(Boolean)
         if (new Set(assigned).size !== assigned.length) throw new Error('Assign each shortcut to one action.')
         if (assigned.includes('Mod+s')) throw new Error('Mod+s is reserved for saving the current note.')
-        localStorage.setItem('memo:attachment-mode', mode)
-        for (const kind of ['notes', 'images'] as const) localStorage.setItem('memo:folder:' + kind, paths[kind])
-        for (const action of actions) localStorage.setItem('memo:shortcut:' + action, bindings[action])
+        vaultSettings.setItem('memo:attachment-mode', mode)
+        for (const kind of ['notes', 'images'] as const) vaultSettings.setItem('memo:folder:' + kind, paths[kind])
+        for (const action of actions) vaultSettings.setItem('memo:shortcut:' + action, bindings[action])
+        await flushVaultSettings()
         setNotes(paths.notes)
         setImages(paths.images)
         setError('')

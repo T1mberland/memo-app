@@ -13,14 +13,18 @@ export const mathSyntax: MarkdownConfig = {
       if (next === 92 && open === '$') return -1
       const close = open === '\\[' ? '\\]' : open === '\\(' ? '\\)' : open
       const start = pos + open.length
-      if (open === '$' && (cx.char(pos - 1) === 36 || /\s/.test(cx.slice(start, start + 1)))) return -1
+      if (open === '$' && cx.char(pos - 1) === 36) return -1
+      const startWithSpace = /\s/.test(cx.slice(start, start + 1))
 
       for (let end = start; end < cx.end; end++) {
         const ch = cx.char(end)
         if (!display && ch === 10) break
         if (cx.slice(end, end + close.length) === close) {
           if (open === '$' && (cx.char(end + 1) === 36 || /\d/.test(cx.slice(end + 1, end + 2)))) break
-          if (cx.skipSpace(start) >= end || (open === '$' && /\s/.test(cx.slice(end - 1, end)))) break
+          if (cx.skipSpace(start) >= end) break
+          // A TeX command disambiguates a padded closing dollar from prose/currency.
+          if (open === '$' && (startWithSpace || /\s/.test(cx.slice(end - 1, end))) &&
+              !/\\[a-zA-Z]+/.test(cx.slice(start, end))) break
           return cx.addElement(cx.elt(display ? 'DisplayMath' : 'InlineMath', pos, end + close.length))
         }
         // Skip escaped characters as pairs, including escaped dollar signs.

@@ -988,11 +988,26 @@ try {
 
   await disk(lo, 'write', 'Render.md', [
     'Render check', '', '$$', 'x + 1', '$$', '', '$\\unknownMemoCommand$', '',
+    'https://example.org/plain and [Labeled](https://example.org/labeled)', '',
+    'Ungrouped $\\mathbb Q$ and padded $ \\mathbb Q $.', '',
     'FENCEjs', 'const message = "Memo"', 'FENCE', '',
   ].join('\n').replaceAll('FENCE', String.fromCharCode(96).repeat(3)))
   await lo.evaluate(() => window.dispatchEvent(new Event('focus')))
   await lo.locator('.tree [data-path="Render.md"]').click()
   await lo.waitForSelector('.memo-display-math .katex')
+  await lo.waitForSelector('a.cm-web-link[href="https://example.org/labeled"]:has-text("Labeled")')
+  await local.route('https://example.org/plain', (route) => route.fulfill({ body: 'Link destination' }))
+  const [linkTab] = await Promise.all([
+    lo.waitForEvent('popup'),
+    lo.getByRole('link', { name: 'https://example.org/plain' }).click(),
+  ])
+  await linkTab.waitForLoadState()
+  assert.equal(linkTab.url(), 'https://example.org/plain')
+  await linkTab.close()
+  await lo.bringToFront()
+  await waitFor(() => lo.locator('.memo-inline-math .katex annotation').allTextContents(),
+    (values) => values.filter((value) => value.includes('mathbb Q')).length === 2,
+    'ungrouped TeX renders with and without padding')
   await lo.waitForSelector('.memo-math-error:has-text("LaTeX error")')
   await lo.waitForSelector('.memo-code-keyword:has-text("const")')
   await lo.keyboard.press('i')

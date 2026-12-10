@@ -50,6 +50,9 @@ The Vim Insert caret uses the active theme color. Click rendered formulas
 to expose their Markdown source. A failed LaTeX preview shows the error and
 the formula source. Fenced code syntax highlighting is a vault preference.
 
+HTTP and HTTPS links are clickable in preview. Inline dollar math accepts
+padding around TeX commands such as \mathbb Q.
+
 # Tasks
 
 - [x] EDIT-005 Exit a fenced code block with Enter on a blank tail line
@@ -81,3 +84,5 @@ the formula source. Fenced code syntax highlighting is a vault preference.
 - [x] EDIT-016 Improve Vim caret, math editing, and code highlighting
 
 - [x] EDIT-017 Keep the outline up to date when saving manually
+
+- [x] EDIT-018 Open web links and render ungrouped LaTeX arguments

@@ -177,6 +177,15 @@ class NoteEmbedWidget extends WidgetType {
 
 // --- inline decorations (ViewPlugin, viewport-scoped) ---
 
+function addWebLink(decos: Range<Decoration>[], raw: string, from: number, to: number) {
+  if (from >= to || !/^https?:\/\//i.test(raw)) return
+  decos.push(Decoration.mark({
+    tagName: 'a',
+    class: 'cm-web-link',
+    attributes: { href: raw, target: '_blank', rel: 'noopener noreferrer' },
+  }).range(from, to))
+}
+
 function build(view: EditorView): DecorationSet {
   const decos: Range<Decoration>[] = []
   const doc = view.state.doc
@@ -239,6 +248,14 @@ function build(view: EditorView): DecorationSet {
           return false
         }
 
+        if (node.name === 'Link') {
+          const url = node.node.getChild('URL')
+          const label = node.node.getChildren('LinkMark')
+          if (url && label.length >= 2) {
+            addWebLink(decos, doc.sliceString(url.from, url.to), label[0].to, label[1].from)
+          }
+        }
+
         switch (node.name) {
           case 'HeaderMark':
           case 'QuoteMark':
@@ -260,6 +277,7 @@ function build(view: EditorView): DecorationSet {
           case 'URL': {
             const parent = node.node.parent?.name
             if (parent === 'Link' || parent === 'Image') hide(node.from, node.to)
+            else addWebLink(decos, doc.sliceString(node.from, node.to), node.from, node.to)
             break
           }
           case 'Image': {
@@ -446,4 +464,23 @@ const tablePreview = StateField.define<DecorationSet>({
   provide: (f) => EditorView.decorations.from(f),
 })
 
-export const livePreview = [inlinePreview, tablePreview]
+function webLinkTarget(event: MouseEvent) {
+  return event.target instanceof Element
+    ? event.target.closest<HTMLAnchorElement>('a.cm-web-link')
+    : null
+}
+
+const openWebLinks = EditorView.domEventHandlers({
+  mousedown(event) {
+    // Keep the preview link intact until click. Moving the caret can restore its source.
+    return event.button === 0 && Boolean(webLinkTarget(event))
+  },
+  click(event) {
+    const link = webLinkTarget(event)
+    if (!link || !/^https?:\/\//i.test(link.href)) return false
+    window.open(link.href, '_blank', 'noopener,noreferrer')
+    return true
+  },
+})
+
+export const livePreview = [inlinePreview, tablePreview, openWebLinks]

@@ -1455,3 +1455,9 @@ dialog.settings-panel::backdrop {
     .memo-code-name { color: #91c7ff; }
   }
 }
+
+.cm-web-link {
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}

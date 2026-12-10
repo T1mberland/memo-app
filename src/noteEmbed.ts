@@ -8,9 +8,11 @@ import { tell } from './dialog'
 import { IMAGE_EXT } from './vault'
 import { copyCodeButton } from './copyCode'
 
-const markdown = new MarkdownIt({ html: false, linkify: false, typographer: false })
+const markdown = new MarkdownIt({ html: false, linkify: true, typographer: false })
+markdown.linkify.set({ fuzzyLink: false, fuzzyEmail: false })
 markdown.use(katex, {
   delimiters: 'all',
+  allowInlineWithSpace: true,
   trust: false,
   throwOnError: false,
   maxExpand: 500,

@@ -48,7 +48,7 @@ a production build, run npm run build and serve dist/ over HTTPS or localhost.
   paths relative to the vault. A folder's own New note button uses that folder.
 - Drop local images into a note to save copies in the attachment folder and
   insert ![[path/to/image.png]] links. Use ![[image.png|300]] for a width hint.
-  Use ![[Note#Heading]] to display the section as a plain-text excerpt.
+  Use ![[Note#Heading]] to display the section as rendered Markdown.
 - Click **Pinned**, **Recent**, or **Notes** to collapse that section.
 - Record shortcuts in Settings. The default for a new note is Ctrl+Alt+N on
   Windows/Linux and Cmd+Option+N on Mac. Use **Save preferences** to apply them.

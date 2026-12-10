@@ -778,14 +778,15 @@ export const useStore = create<Store>()((set, get) => {
 
 // --- asset + wikilink resolution (used by the live preview) ---
 
-export function resolveAsset(src: string): Promise<string | null> {
+export function resolveAsset(src: string, sourcePath?: string): Promise<string | null> {
   if (/^(https?:|data:)/.test(src)) return Promise.resolve(src)
   const { vault, activePath } = useStore.getState()
   if (!vault) return Promise.resolve(null)
-  const noteDir = activePath?.includes('/')
-    ? activePath.slice(0, activePath.lastIndexOf('/'))
+  const notePath = sourcePath ?? activePath
+  const noteDir = notePath?.includes('/')
+    ? notePath.slice(0, notePath.lastIndexOf('/'))
     : ''
-  const key = `${noteDir}|${src}`
+  const key = (sourcePath ? "relative|" : "") + `${noteDir}|${src}`
   let cached = assetCache.get(key)
   if (!cached) {
     cached = (async () => {
@@ -793,7 +794,20 @@ export function resolveAsset(src: string): Promise<string | null> {
       try { raw = decodeURIComponent(src) } catch { /* a literal percent sign */ }
       raw = raw.replace(/^\.\//, '')
       const candidates = [raw]
-      if (noteDir) candidates.push(`${noteDir}/${raw}`)
+      if (noteDir) {
+        const relative = noteDir + '/' + raw
+        const parts: string[] = []
+        for (const part of relative.split('/')) {
+          if (part === '..') {
+            if (!parts.length) break
+            parts.pop()
+          } else if (part && part !== '.') parts.push(part)
+        }
+        if (parts.length) {
+          if (sourcePath) candidates.unshift(parts.join('/'))
+          else candidates.push(parts.join('/'))
+        }
+      }
       const byName = assetIndex.get(raw.split('/').pop()!.toLowerCase())
       if (byName) candidates.push(byName)
       for (const path of candidates) {
@@ -810,7 +824,7 @@ export function resolveAsset(src: string): Promise<string | null> {
   return cached
 }
 
-export async function resolveNoteEmbed(target: string, heading: string): Promise<string | null> {
+export async function resolveNoteEmbed(target: string, heading: string): Promise<{ text: string; path: string } | null> {
   const { vault, activePath } = useStore.getState()
   if (!vault) return null
   const direct = /\.md$/i.test(target) ? target : target + '.md'
@@ -830,7 +844,7 @@ export async function resolveNoteEmbed(target: string, heading: string): Promise
       const next = outline.slice(index + 1).find((item) => item.level <= section.level)
       excerpt = excerpt.split('\n').slice(section.line - 1, next ? next.line - 1 : undefined).join('\n')
     }
-    return excerpt.length > 4000 ? excerpt.slice(0, 4000) + '…' : excerpt
+    return { text: excerpt, path: candidate }
   }
   return null
 }

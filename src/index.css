@@ -1339,6 +1339,18 @@ img.cm-image-broken {
   max-width: 100%;
   padding: 0.3em 0.65em;
   border-left: 2px solid var(--accent);
-  white-space: pre-wrap;
   vertical-align: top;
 }
+
+.cm-note-embed > :first-child { margin-top: 0; }
+.cm-note-embed > :last-child { margin-bottom: 0; }
+
+.cm-note-embed pre {
+  overflow: auto;
+  padding: 0.5em;
+  background: var(--sidebar-bg);
+}
+
+.cm-note-embed table { border-collapse: collapse; }
+.cm-note-embed :is(th, td) { padding: 0.25em 0.5em; border: 1px solid var(--border); }
+.cm-note-embed img { max-width: 100%; }

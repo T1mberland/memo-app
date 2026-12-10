@@ -155,10 +155,10 @@ class NoteEmbedWidget extends WidgetType {
     const container = document.createElement('span')
     container.className = 'cm-note-embed'
     container.textContent = '![[' + this.target + this.heading + ']]'
-    void resolveNoteEmbed(this.target, this.heading.slice(1)).then((text) => {
-      if (text === null) return
-      container.textContent = text
-      view.requestMeasure()
+    void resolveNoteEmbed(this.target, this.heading.slice(1)).then(async (note) => {
+      if (note === null) return
+      const { renderNoteEmbed } = await import('./noteEmbed')
+      renderNoteEmbed(container, note.text, note.path, () => view.requestMeasure())
     }).catch(() => {})
     return container
   }

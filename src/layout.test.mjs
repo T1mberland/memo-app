@@ -800,7 +800,7 @@ try {
   await lo.waitForSelector('.cm-vim-panel', { state: 'detached' })
 
   // Tabs reuse open paths and preserve a conflicting draft during navigation.
-  await disk(lo, 'write', 'Second.md', '# Second\n\nOther note')
+  await disk(lo, 'write', 'Second.md', '# Second\n\n**Other note**\n\n- Item with $x^2$\n\n`code`\n\n<em>raw HTML</em>')
   await lo.evaluate(() => window.dispatchEvent(new Event('focus')))
   await lo.locator('.tree [data-path="Second.md"]').click()
   const tabs = lo.getByRole('navigation', { name: 'Open notes' })
@@ -867,7 +867,11 @@ try {
   await editor.press('Control+End')
   await lo.keyboard.insertText('\n![[Second#Second]]\n')
   await editor.press('Control+End')
-  await lo.waitForSelector('.cm-note-embed:has-text("Other note")')
+  await lo.waitForSelector('.cm-note-embed h1:has-text("Second")')
+  await lo.waitForSelector('.cm-note-embed strong:has-text("Other note")')
+  await lo.waitForSelector('.cm-note-embed li .katex')
+  await lo.waitForSelector('.cm-note-embed code:has-text("code")')
+  assert.equal(await lo.locator('.cm-note-embed em').count(), 0, 'raw HTML stays inert')
   await waitFor(
     () => editor.locator('img.cm-image').evaluateAll((images) => images.filter((image) => image.complete && image.naturalWidth > 0).length),
     (count) => count === 2,

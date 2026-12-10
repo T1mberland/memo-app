@@ -33,7 +33,7 @@ Notes open in session tabs. Opening the same path selects its existing tab.
 The editor saves on a switch and holds unsaved drafts if a write is blocked.
 Closing a tab with an unresolved draft keeps it open for review.
 
-Drop local image files onto the editor to save them and insert Obsidian image embeds. Image embeds support paths and width hints. Note embeds show a plain-text excerpt for the note or named heading.
+Drop local image files onto the editor to save them and insert Obsidian image embeds. Image embeds support paths and width hints. Note embeds render Markdown for the note or named heading.
 
 # Tasks
 
@@ -52,3 +52,5 @@ Drop local image files onto the editor to save them and insert Obsidian image em
 - [x] EDIT-009 Open several notes in tabs
 
 - [x] EDIT-010 Drop images and render Obsidian embeds
+
+- [x] EDIT-011 Render Markdown in note embeds

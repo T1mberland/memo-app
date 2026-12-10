@@ -1,0 +1,58 @@
+import { useRef, useState } from 'react'
+import { tell } from './dialog'
+import { useStore } from './store'
+import { baseOf } from './vault'
+import { editorView } from './viewRef'
+
+export function NoteTitle({ path }: { path: string }) {
+  const title = baseOf(path).replace(/\.md$/i, '')
+  const [value, setValue] = useState(title)
+  const cancelled = useRef(false)
+
+  async function rename(next: string) {
+    if (/[<>:"/\\|?*]|\p{Cc}/u.test(next) || next.startsWith('.')) {
+      setValue(title)
+      await tell('Enter a note title without a leading dot, path separators, or reserved filename characters.')
+      return
+    }
+    try {
+      await useStore.getState().renameEntry(path, next, 'file')
+      const state = useStore.getState()
+      if (state.activePath === path && state.dirty) {
+        setValue(title)
+        await tell('Resolve the unsaved changes before renaming this note.')
+      }
+    } catch (error) {
+      setValue(title)
+      await tell(error)
+    }
+  }
+
+  return (
+    <div className="note-title">
+      <input
+        aria-label="Note title"
+        title="Rename note"
+        value={value}
+        spellCheck={false}
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return
+          if (event.key === 'Enter' || event.key === 'Escape') {
+            event.preventDefault()
+            cancelled.current = event.key === 'Escape'
+            event.currentTarget.blur()
+            editorView?.focus()
+          }
+        }}
+        onBlur={() => {
+          const raw = value.trim()
+          const next = raw.replace(/\.md$/i, '').trim()
+          if (cancelled.current || !next || raw === title || next === title) setValue(title)
+          else void rename(next)
+          cancelled.current = false
+        }}
+      />
+    </div>
+  )
+}

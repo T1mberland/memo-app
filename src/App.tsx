@@ -12,6 +12,7 @@ import { Outline } from './Outline'
 import { Settings } from './Settings'
 import { Sidebar } from './Sidebar'
 import { Tabs } from './Tabs'
+import { NoteTitle } from './NoteTitle'
 import { editorView } from './viewRef'
 
 // Keep in step with <title> and og:title in index.html.
@@ -119,7 +120,10 @@ export default function App() {
         )}
         <Tabs sidebarHidden={!sidebarOpen} />
         {activePath ? (
-          <Editor />
+          <>
+            <NoteTitle key={activePath} path={activePath} />
+            <Editor />
+          </>
         ) : (
           <div className="empty-state">Select a note, or make one from the sidebar</div>
         )}

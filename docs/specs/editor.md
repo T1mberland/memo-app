@@ -38,6 +38,10 @@ Drop local image files onto the editor to save them and insert Obsidian image em
 
 Fenced code blocks have a Copy button. Click a rendered note embed to open its source. Wikilinks and relative Markdown note links inside the embed open vault notes.
 
+The title field above the editor displays the filename without .md. Editing
+the field renames the file. Press Enter or leave the field to apply, or press
+Escape to cancel. The title field is separate from Markdown contents.
+
 # Tasks
 
 - [x] EDIT-005 Exit a fenced code block with Enter on a blank tail line
@@ -61,3 +65,5 @@ Fenced code blocks have a Copy button. Click a rendered note embed to open its s
 - [x] EDIT-012 Copy fenced code and navigate note embeds
 
 - [x] EDIT-013 Copy unqualified Vim yanks to the system clipboard
+
+- [x] EDIT-014 Show an editable filename above each note

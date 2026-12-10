@@ -1392,3 +1392,32 @@ dialog.settings-panel::backdrop {
 
 .copy-code:hover,
 .open-note-embed:hover { color: var(--fg); }
+
+.note-title {
+  flex: none;
+  padding: 1.5rem 1.5rem 0;
+}
+
+.note-title input {
+  display: block;
+  width: 100%;
+  max-width: 41rem;
+  margin: 0 auto;
+  padding: 0 0 0.6rem;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  outline: none;
+  color: var(--fg);
+  background: transparent;
+  font: inherit;
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  font-weight: 650;
+}
+
+.note-title input:focus {
+  border-bottom-color: var(--accent);
+}
+
+@media (max-width: 700px) {
+  .note-title { padding: 1rem 1rem 0; }
+}

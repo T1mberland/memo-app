@@ -29,6 +29,9 @@ a production build, run npm run build and serve dist/ over HTTPS or localhost.
 
 ## Editor and navigation
 
+- The title above a note shows its filename without .md. Edit the title to
+  rename the file, then press Enter or leave the field. Escape cancels.
+
 - Open several notes from the sidebar and switch between them in the tab bar.
   Closing a tab leaves the file on disk. Drafts with save conflicts stay in
   their tabs while you work in another note.

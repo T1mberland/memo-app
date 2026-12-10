@@ -205,7 +205,7 @@ interface Store {
   refreshTree: () => Promise<void>
   openFile: (path: string) => Promise<void>
   onEdit: (text: string) => void
-  saveNow: () => Promise<void>
+  saveNow: (autoTitle?: boolean) => Promise<void>
   createFile: (dirPath?: string) => Promise<void>
   deleteFile: (path: string) => Promise<void>
   renameEntry: (path: string, newName: string, kind: 'file' | 'dir') => Promise<void>
@@ -489,10 +489,10 @@ export const useStore = create<Store>()((set, get) => {
       }, 800)
     },
 
-    saveNow: async () => {
+    saveNow: async (autoTitle = true) => {
       if (saving) {
         await saving
-        if (get().dirty && !get().conflict && !get().saveError) await get().saveNow()
+        if (get().dirty && !get().conflict && !get().saveError) await get().saveNow(autoTitle)
         return
       }
       const { vault, activePath, dirty, conflict } = get()
@@ -508,7 +508,7 @@ export const useStore = create<Store>()((set, get) => {
           savedText = diskText
           set({ dirty: liveText !== snapshot, saveError: null, wordCount: countWords(snapshot) })
           const base = baseOf(activePath)
-          const titled = liveText === snapshot && PLACEHOLDER.test(base) ? autoName(snapshot) : null
+          const titled = autoTitle && liveText === snapshot && PLACEHOLDER.test(base) ? autoName(snapshot) : null
           if (titled && `${titled}.md` !== base) {
             const destination = renamedPath(activePath, titled, 'file')
             const moved = await moveVia(vault, activePath, destination).catch(() => null)
@@ -579,10 +579,13 @@ export const useStore = create<Store>()((set, get) => {
     },
 
     renameEntry: async (path, newName, kind) => {
-      const { vault } = get()
+      const { vault, docVersion } = get()
       if (!vault || !newName.trim()) return
       if (get().activePath === path || get().activePath?.startsWith(`${path}/`)) {
-        await get().saveNow()
+        const renamingActiveNote = get().activePath === path
+        await get().saveNow(false)
+        if (get().vault !== vault) return
+        if (renamingActiveNote && get().docVersion === docVersion) path = get().activePath ?? path
         if (get().dirty) return
       }
       const newPath = await moveVia(vault, path, renamedPath(path, newName.trim(), kind))

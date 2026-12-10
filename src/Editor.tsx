@@ -44,7 +44,7 @@ const theme = EditorView.theme({
   '.cm-content': {
     maxWidth: '44rem',
     margin: '0 auto',
-    padding: '4rem 1.5rem',
+    padding: '1.25rem 1.5rem 4rem',
     caretColor: 'var(--fg)',
   },
   '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': {
@@ -52,7 +52,7 @@ const theme = EditorView.theme({
   },
   '@media (max-width: 700px)': {
     // desktop's 4rem/1.5rem frame wastes a third of a phone screen
-    '.cm-content': { padding: '3.5rem 1rem 2rem' }, // top clears the floating sidebar toggle
+    '.cm-content': { padding: '1rem 1rem 2rem' },
   },
 })
 

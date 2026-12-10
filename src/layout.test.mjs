@@ -925,6 +925,20 @@ try {
   await settings.getByRole('button', { name: 'Vesper' }).click()
   await settings.getByRole('button', { name: 'Close', exact: true }).click()
   await settings.waitFor({ state: 'detached' })
+  const noteTitle = lo.getByRole('textbox', { name: 'Note title' })
+  assert.equal(await noteTitle.inputValue(), 'Second')
+  await noteTitle.fill('Discarded title')
+  await noteTitle.press('Escape')
+  assert.equal(await noteTitle.inputValue(), 'Second', 'Escape discards the title edit')
+  const original = await disk(lo, 'read', 'Second.md')
+  await noteTitle.fill('Research title')
+  await noteTitle.press('Enter')
+  await waitFor(() => exists(lo, 'Research title.md'), Boolean, 'title field renames the note')
+  await waitFor(() => exists(lo, 'Second.md'), (exists) => !exists, 'the old path is removed')
+  assert.equal(await disk(lo, 'read', 'Research title.md'), original, 'the title is separate from Markdown contents')
+  await waitFor(() => noteTitle.inputValue(), (value) => value === 'Research title', 'title hides the extension')
+  await noteTabs.getByRole('button', { name: 'Research title', exact: true }).waitFor()
+
   if (process.env.SHOTS) {
     const shot = (page, name) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
     // the phone rename test leaves the drawer open

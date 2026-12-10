@@ -27,7 +27,8 @@ includes a vault-relative path, line range, enclosing heading, and selection.
 Vim mode can be enabled in Settings. It adds a mode and Ex command panel,
 uses the usual guarded save for :w, and starts with jk mapped to Escape in
 Insert mode. Settings accepts mode-specific key mappings and saves them in
-local browser settings.
+local browser settings. A plain yank also writes to the system clipboard. Use
+"+p to paste from the system clipboard and p to paste from the Vim register.
 
 Notes open in session tabs. Opening the same path selects its existing tab.
 The editor saves on a switch and holds unsaved drafts if a write is blocked.
@@ -58,3 +59,5 @@ Fenced code blocks have a Copy button. Click a rendered note embed to open its s
 - [x] EDIT-011 Render Markdown in note embeds
 
 - [x] EDIT-012 Copy fenced code and navigate note embeds
+
+- [x] EDIT-013 Copy unqualified Vim yanks to the system clipboard

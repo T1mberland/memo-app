@@ -793,6 +793,27 @@ try {
     (text) => text === '# Local note\nbody Vim',
     'custom motion, jk, and :w preserve Markdown',
   )
+  await lo.keyboard.type('yy')
+  await waitFor(
+    () => lo.evaluate(() => navigator.clipboard.readText()),
+    (text) => text === 'body Vim\n',
+    'Vim yank copies the entire line to the system clipboard',
+  )
+  await lo.evaluate(() => navigator.clipboard.writeText(' from clipboard'))
+  await lo.keyboard.type('"+p')
+  await waitFor(
+    () => lo.locator('.cm-content').textContent(),
+    (text) => text?.includes('from clipboard'),
+    'Vim clipboard register pastes externally copied text',
+  )
+  await lo.keyboard.press('u')
+  await lo.keyboard.type(':w')
+  await lo.keyboard.press('Enter')
+  await waitFor(
+    () => disk(lo, 'read', 'Local note.md'),
+    (text) => text === '# Local note\nbody Vim',
+    'undo restores the original note after clipboard paste',
+  )
   await lo.click('.sidebar-header [title="Settings"]')
   assert.match(await lo.getByLabel('Vim key mappings').inputValue(), /nnoremap h/)
   await lo.getByRole('checkbox', { name: 'Vim mode' }).uncheck()

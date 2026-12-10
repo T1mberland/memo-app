@@ -69,7 +69,9 @@ Use **Copy** on a fenced code block to copy its contents without the fence.
 ## Vim mode
 
 Enable **Vim mode** in Settings. In Insert mode, press **jk** to return to
-Normal mode. Use **:w** to save through Memo's normal conflict checks.
+Normal mode. Plain yanks (such as **yy** or Visual **y**) also copy to the system
+clipboard. Use **"+p** to paste from the system clipboard and **p** to paste from
+Vim's register. Use **:w** to save through Memo's normal conflict checks.
 
 **Vim key mappings** takes one mapping per line. Use nnoremap, inoremap or
 vnoremap for Normal, Insert or Visual mode. Recursive nmap, imap and vmap

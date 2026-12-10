@@ -1,3 +1,4 @@
+import { folderPreference } from './preferences'
 import { defaultVimMappings, parseVimMappings } from './vimMappings'
 import { create } from 'zustand'
 import {
@@ -548,13 +549,15 @@ export const useStore = create<Store>()((set, get) => {
       } else if (choice === 'merge') void get().saveNow()
     },
 
-    createFile: async (dirPath = '') => {
+    createFile: async (dirPath) => {
       const { vault } = get()
       if (!vault) return
       await get().saveNow()
       if (get().dirty) return
-      const path = await vault.create(dirPath)
-      if (dirPath && get().collapsedDirs.has(dirPath)) get().toggleDir(dirPath)
+      const destination = dirPath ?? folderPreference('notes')
+      if (destination) await vault.mkdir(destination)
+      const path = await vault.create(destination)
+      if (destination && get().collapsedDirs.has(destination)) get().toggleDir(destination)
       await get().refreshTree()
       await get().openFile(path)
     },
@@ -786,7 +789,9 @@ export function resolveAsset(src: string): Promise<string | null> {
   let cached = assetCache.get(key)
   if (!cached) {
     cached = (async () => {
-      const raw = decodeURIComponent(src).replace(/^\.\//, '')
+      let raw = src
+      try { raw = decodeURIComponent(src) } catch { /* a literal percent sign */ }
+      raw = raw.replace(/^\.\//, '')
       const candidates = [raw]
       if (noteDir) candidates.push(`${noteDir}/${raw}`)
       const byName = assetIndex.get(raw.split('/').pop()!.toLowerCase())
@@ -803,6 +808,31 @@ export function resolveAsset(src: string): Promise<string | null> {
     assetCache.set(key, cached)
   }
   return cached
+}
+
+export async function resolveNoteEmbed(target: string, heading: string): Promise<string | null> {
+  const { vault, activePath } = useStore.getState()
+  if (!vault) return null
+  const direct = /\.md$/i.test(target) ? target : target + '.md'
+  const noteDir = activePath?.slice(0, Math.max(0, activePath.lastIndexOf('/')))
+  const indexed = mdIndex.get(target.split('/').pop()!.toLowerCase().replace(/\.md$/, ''))
+  const candidates = [...new Set([noteDir ? noteDir + '/' + direct : direct, direct, indexed])]
+  for (const candidate of candidates) {
+    if (!candidate || candidate === activePath) continue
+    const note = await vault.read(candidate).catch(() => null)
+    if (!note) continue
+    let excerpt = note.text
+    if (heading) {
+      const outline = extractOutline(excerpt)
+      const index = outline.findIndex((item) => item.text.toLowerCase() === heading.trim().toLowerCase())
+      if (index < 0) return null
+      const section = outline[index]
+      const next = outline.slice(index + 1).find((item) => item.level <= section.level)
+      excerpt = excerpt.split('\n').slice(section.line - 1, next ? next.line - 1 : undefined).join('\n')
+    }
+    return excerpt.length > 4000 ? excerpt.slice(0, 4000) + '…' : excerpt
+  }
+  return null
 }
 
 export async function openWikilink(target: string): Promise<void> {

@@ -33,14 +33,25 @@ a production build, run npm run build and serve dist/ over HTTPS or localhost.
   Closing a tab leaves the file on disk. Drafts with save conflicts stay in
   their tabs while you work in another note.
 
-- Ctrl+K or Cmd+K searches filenames and note text. The outline jumps to
-  headings. Use Ctrl+\ or Cmd+\ to toggle the sidebar.
+- By default, Ctrl+K or Cmd+K searches filenames and note text. The outline
+  jumps to headings. The sidebar toggle also has a configurable shortcut.
 - Wikilinks can open or create notes. Relative image links, image embeds,
   tables, and task lists render inline.
 - The file tree supports renaming, dragging, sorting, and pinning notes.
   An Untitled note takes its name from its first H1 once the heading is written.
 - Press Enter on a blank line at the end of a fenced code block to leave it.
   Settings include themes and tab width.
+
+## Workspace preferences
+
+- Set **New note folder** and **Image attachment folder** in Settings using
+  paths relative to the vault. A folder's own New note button uses that folder.
+- Drop local images into a note to save copies in the attachment folder and
+  insert ![[path/to/image.png]] links. Use ![[image.png|300]] for a width hint.
+  Use ![[Note#Heading]] to display the section as a plain-text excerpt.
+- Click **Pinned**, **Recent**, or **Notes** to collapse that section.
+- Record shortcuts in Settings. The default for a new note is Ctrl+Alt+N on
+  Windows/Linux and Cmd+Option+N on Mac. Use **Save preferences** to apply them.
 
 ## Vim mode
 

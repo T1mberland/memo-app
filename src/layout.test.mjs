@@ -824,6 +824,56 @@ try {
   assert.equal(await tabs.locator('.note-tab').count(), 1, 'close removes the tab')
   assert.match(await disk(lo, 'read', 'Local note.md'), /External tab edit$/, 'closing preserves the external edit')
 
+  await lo.click('.sidebar-header [title="Settings"]')
+  await lo.getByLabel('New note folder').fill('Research/Notes')
+  await lo.getByLabel('Image attachment folder').fill('Research/Images')
+  await lo.locator('.settings-panel').getByLabel('New note', { exact: true }).press('Control+Alt+m')
+  await lo.locator('.settings-panel').getByLabel('Search notes', { exact: true }).press('Control+Alt+k')
+  await lo.getByRole('button', { name: 'Save preferences' }).click()
+  await lo.getByText('Preferences saved').waitFor()
+  await lo.keyboard.press('Escape')
+  await lo.keyboard.press('Control+Alt+k')
+  await waitFor(() => lo.locator('.search-input').evaluate((el) => el === document.activeElement), Boolean, 'custom search shortcut focuses search')
+  await lo.keyboard.press('Control+Alt+m')
+  await waitFor(() => exists(lo, 'Research', 'Notes', 'Untitled.md'), Boolean, 'new notes use the configured folder')
+  const notesSection = lo.getByRole('button', { name: 'Notes', exact: true })
+  await notesSection.click()
+  assert.equal(await notesSection.getAttribute('aria-expanded'), 'false')
+  await lo.locator('.tree [data-path="Research"]').waitFor({ state: 'detached' })
+  await notesSection.click()
+  await lo.locator('.tree [data-path="Research"]').waitFor()
+  const recentSection = lo.getByRole('button', { name: 'Recent', exact: true })
+  await recentSection.click()
+  assert.equal(await recentSection.getAttribute('aria-expanded'), 'false')
+
+  const editor = lo.locator('.cm-content')
+  await editor.waitFor()
+  await editor.evaluate((element) => {
+    const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0))
+    const transfer = new DataTransfer()
+    transfer.items.add(new File([png], 'plot.png', { type: 'image/png' }))
+    transfer.items.add(new File([png], 'plot.png', { type: 'image/png' }))
+    const rect = element.getBoundingClientRect()
+    element.dispatchEvent(new DragEvent('drop', {
+      bubbles: true, cancelable: true, dataTransfer: transfer, clientX: rect.left + 30, clientY: rect.top + 55,
+    }))
+  })
+  await waitFor(async () => await exists(lo, 'Research', 'Images', 'plot 1.png'), Boolean, 'attachment filenames do not collide')
+  await waitFor(
+    () => disk(lo, 'read', 'Research/Notes/Untitled.md'),
+    (text) => text.includes('![[Research/Images/plot.png]]') && text.includes('![[Research/Images/plot 1.png]]'),
+    'dropped images insert vault-relative links',
+  )
+  await editor.press('Control+End')
+  await lo.keyboard.insertText('\n![[Second#Second]]\n')
+  await editor.press('Control+End')
+  await lo.waitForSelector('.cm-note-embed:has-text("Other note")')
+  await waitFor(
+    () => editor.locator('img.cm-image').evaluateAll((images) => images.filter((image) => image.complete && image.naturalWidth > 0).length),
+    (count) => count === 2,
+    'dropped image links render',
+  )
+
   if (process.env.SHOTS) {
     const shot = (page, name) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
     // the phone rename test leaves the drawer open

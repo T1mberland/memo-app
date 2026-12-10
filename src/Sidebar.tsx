@@ -107,7 +107,7 @@ export function Sidebar({ closing }: { closing?: boolean }) {
         >
           {vaultName}
         </button>
-        <button className="icon-btn" title="New note" aria-label="New note" onClick={() => void createFile()}>
+        <button className="icon-btn" title="New note" aria-label="New note" onClick={() => void createFile().catch((error: unknown) => tell(error))}>
           <NoteAdd size={16} />
         </button>
         <button className="icon-btn" title="New folder" aria-label="New folder" onClick={() => void createDir().catch(say)}>
@@ -123,7 +123,7 @@ export function Sidebar({ closing }: { closing?: boolean }) {
         </button>
         <button
           className="icon-btn"
-          title="Hide sidebar (⌘\)"
+          title="Hide sidebar"
           aria-label="Hide sidebar"
           onClick={toggleSidebar}
         >
@@ -135,7 +135,7 @@ export function Sidebar({ closing }: { closing?: boolean }) {
         <input
           className="search-input"
           placeholder="Search"
-          title="Search notes (⌘K)"
+          title="Search notes"
           aria-label="Search notes"
           value={query}
           onChange={(e) => setQuery(e.currentTarget.value)}
@@ -200,32 +200,44 @@ function Tree({
   return (
     <>
       {pinnedShown.length > 0 && (
-        // Pinned rows reorder among themselves by drag; to a tree drag the
-        // section is off-limits, like Recent.
-        <div data-nodrop>
-          <div className="section-label">Pinned</div>
+        <Section title="Pinned" shortcuts>
           {pinnedShown.map((path) => (
             <FileRow key={path} path={path} name={baseName(path)} indent={10} pin />
           ))}
-        </div>
+        </Section>
       )}
       {recentShown.length > 0 && (
-        // Recent is a shortcut list, not a place in the tree — dropping onto it
-        // would have to mean something, and nothing it could mean is useful.
-        <div data-nodrop>
-          <div className="section-label">Recent</div>
+        <Section title="Recent" shortcuts>
           {recentShown.map((path) => (
             <FileRow key={path} path={path} name={baseName(path)} indent={10} recent />
           ))}
-        </div>
+        </Section>
       )}
-      {(pinnedShown.length > 0 || recentShown.length > 0) && (
-        <div className="section-label">Notes</div>
-      )}
-      {sorted.map((node) => (
-        <Node key={node.path} node={node} depth={0} />
-      ))}
+      <Section title="Notes">
+        {sorted.map((node) => <Node key={node.path} node={node} depth={0} />)}
+      </Section>
     </>
+  )
+}
+
+function Section({ title, shortcuts, children }: {
+  title: string
+  shortcuts?: boolean
+  children: React.ReactNode
+}) {
+  const key = 'memo:collapsed-section:' + title
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(key) === '1')
+  return (
+    <div data-nodrop={shortcuts || undefined}>
+      <button className="section-label section-toggle" aria-expanded={!collapsed} onClick={() => {
+        localStorage.setItem(key, collapsed ? '0' : '1')
+        setCollapsed(!collapsed)
+      }}>
+        <ChevronRight size={13} className={collapsed ? '' : 'expanded'} />
+        {title}
+      </button>
+      {!collapsed && children}
+    </div>
   )
 }
 
@@ -301,6 +313,7 @@ function enterTree(e: React.FocusEvent<HTMLElement>) {
 }
 
 function onTreeKey(e: React.KeyboardEvent<HTMLElement>) {
+  if ((e.target as HTMLElement).closest(".section-toggle")) return
   if (e.target instanceof HTMLInputElement) return // renaming; the field owns the keys
   const row = (e.target as HTMLElement).closest<HTMLElement>('.row[data-path]')
   const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('.row[data-path]')]
@@ -476,7 +489,7 @@ function DirRow({ node, depth }: { node: TreeNode; depth: number }) {
             title="New note here" aria-label="New note in this folder"
             onClick={(e) => {
               e.stopPropagation()
-              void createFile(node.path)
+              void createFile(node.path).catch((error: unknown) => tell(error))
             }}
           >
             <NoteAdd size={14} />

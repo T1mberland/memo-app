@@ -1,3 +1,5 @@
+import { keyChord, shortcut } from './preferences'
+import { tell, useDialog } from './dialog'
 import { useEffect, useRef, useState } from 'react'
 import SidebarLeft from 'reicon-react/icons/SidebarLeft'
 import { extractOutline, useStore } from './store'
@@ -39,17 +41,29 @@ export default function App() {
     void useStore.getState().init()
 
     const onFocus = () => void useStore.getState().checkExternal()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === '\\' && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        useStore.getState().toggleSidebar()
-      }
-      // The field lives in the sidebar, so a hidden sidebar has to come back first;
-      // the focus waits a turn for React to have put it on the page.
-      if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        if (!useStore.getState().sidebarOpen) useStore.getState().toggleSidebar()
+    const onKey = (event: KeyboardEvent) => {
+      const state = useStore.getState()
+      if (!state.vault || state.settingsOpen || useDialog.getState().request ||
+          document.querySelector('dialog[open]') || event.isComposing || event.repeat) return
+      const chord = keyChord(event)
+      if (!chord) return
+      if (chord === shortcut('sidebar')) {
+        event.preventDefault()
+        event.stopPropagation()
+        state.toggleSidebar()
+      } else if (chord === shortcut('search')) {
+        event.preventDefault()
+        event.stopPropagation()
+        if (!state.sidebarOpen) state.toggleSidebar()
         setTimeout(() => document.querySelector<HTMLInputElement>('.search-input')?.focus())
+      } else if (chord === shortcut('newNote')) {
+        event.preventDefault()
+        event.stopPropagation()
+        void state.createFile().catch((error: unknown) => tell(error))
+      } else if (chord === shortcut('closeTab') && state.activePath) {
+        event.preventDefault()
+        event.stopPropagation()
+        void state.closeTab(state.activePath).catch((error: unknown) => tell(error))
       }
     }
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -57,11 +71,11 @@ export default function App() {
       if (dirty || parkedDrafts.size) e.preventDefault()
     }
     window.addEventListener('focus', onFocus)
-    window.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
     window.addEventListener('beforeunload', onBeforeUnload)
     return () => {
       window.removeEventListener('focus', onFocus)
-      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('beforeunload', onBeforeUnload)
     }
   }, [])
@@ -97,7 +111,7 @@ export default function App() {
         {!sidebarOpen && (
           <button
             className="icon-btn sidebar-toggle"
-            title="Show sidebar (⌘\)"
+            title="Show sidebar"
             onClick={toggleSidebar}
           >
             <SidebarLeft size={18} />

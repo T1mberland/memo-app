@@ -1295,3 +1295,50 @@ img.cm-image-broken {
   margin-left: 6px;
   color: var(--accent);
 }
+
+.section-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+}
+
+.section-toggle:hover {
+  color: var(--fg);
+}
+
+.section-toggle .expanded {
+  transform: rotate(90deg);
+}
+
+.workspace-settings,
+.workspace-settings fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+
+.workspace-settings fieldset {
+  margin: 0;
+  border: 1px solid var(--border);
+}
+
+.workspace-settings label {
+  display: grid;
+  gap: 4px;
+}
+
+.workspace-settings small {
+  color: var(--muted);
+}
+
+.cm-note-embed {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.3em 0.65em;
+  border-left: 2px solid var(--accent);
+  white-space: pre-wrap;
+  vertical-align: top;
+}

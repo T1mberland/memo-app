@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { editorView } from './viewRef'
+import { WorkspaceSettings } from './WorkspaceSettings'
 import { THEMES, useStore, type Theme } from './store'
 
 const THEME_LABELS: Record<Theme, string> = {
@@ -39,6 +40,7 @@ export function Settings() {
     }}>
       <div className="settings-panel" onMouseDown={(e) => e.stopPropagation()}>
         <div className="settings-title">Settings</div>
+        <WorkspaceSettings />
 
         <label className="settings-row">
           <span className="settings-label">Vim mode</span>

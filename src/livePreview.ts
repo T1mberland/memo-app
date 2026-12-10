@@ -12,7 +12,8 @@ import {
   type ViewUpdate,
   WidgetType,
 } from '@codemirror/view'
-import { openWikilink, resolveAsset } from './store'
+import { openWikilink, resolveAsset, resolveNoteEmbed } from './store'
+import { IMAGE_EXT } from './vault'
 
 // Elements whose entire source is shown while the selection touches them.
 const CONTAINERS = new Set([
@@ -34,7 +35,6 @@ const CONTAINERS = new Set([
 ])
 
 const CODE_NODES = new Set(['InlineCode', 'CodeText', 'FencedCode', 'InlineMath', 'DisplayMath', 'CodeBlock', 'CodeMark'])
-const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i
 const WIKILINK = /!?\[\[([^[\]|#]+)(#[^[\]|]*)?(\|[^[\]]*)?\]\]/g
 
 class HRWidget extends WidgetType {
@@ -81,19 +81,22 @@ class ImageWidget extends WidgetType {
   readonly src: string
   readonly alt: string
   readonly pos: number
-  constructor(src: string, alt: string, pos: number) {
+  readonly width: number | undefined
+  constructor(src: string, alt: string, pos: number, width?: number) {
     super()
     this.src = src
     this.alt = alt
     this.pos = pos
+    this.width = width
   }
   eq(other: ImageWidget) {
-    return other.src === this.src && other.alt === this.alt && other.pos === this.pos
+    return other.src === this.src && other.alt === this.alt && other.pos === this.pos && other.width === this.width
   }
   toDOM(view: EditorView) {
     const img = document.createElement('img')
     img.className = 'cm-image'
     img.alt = this.alt
+    if (this.width) img.width = this.width
     img.onload = () => view.requestMeasure()
     img.onmousedown = (e) => {
       e.preventDefault()
@@ -134,6 +137,30 @@ class WikilinkWidget extends WidgetType {
   }
   ignoreEvent() {
     return true
+  }
+}
+
+class NoteEmbedWidget extends WidgetType {
+  readonly target: string
+  readonly heading: string
+  constructor(target: string, heading: string) {
+    super()
+    this.target = target
+    this.heading = heading
+  }
+  eq(other: NoteEmbedWidget) {
+    return other.target === this.target && other.heading === this.heading
+  }
+  toDOM(view: EditorView) {
+    const container = document.createElement('span')
+    container.className = 'cm-note-embed'
+    container.textContent = '![[' + this.target + this.heading + ']]'
+    void resolveNoteEmbed(this.target, this.heading.slice(1)).then((text) => {
+      if (text === null) return
+      container.textContent = text
+      view.requestMeasure()
+    }).catch(() => {})
+    return container
   }
 }
 
@@ -254,10 +281,15 @@ function build(view: EditorView): DecorationSet {
       if (touches(start, end)) continue
       if (CODE_NODES.has(syntaxTree(view.state).resolveInner(start, 1).name)) continue
       const target = m[1].trim()
-      if (m[0].startsWith('!') && IMAGE_EXT.test(target)) {
+      const embedded = m[0].startsWith('!')
+      const label = m[3]?.slice(1).trim()
+      if (embedded && IMAGE_EXT.test(target)) {
+        const size = /^(\d+)(?:x\d+)?$/.exec(label ?? '')
         decos.push(
-          Decoration.replace({ widget: new ImageWidget(target, target, start) }).range(start, end),
+          Decoration.replace({ widget: new ImageWidget(target, size ? target : label || target, start, size ? Number(size[1]) : undefined) }).range(start, end),
         )
+      } else if (embedded) {
+        decos.push(Decoration.replace({ widget: new NoteEmbedWidget(target, m[2] ?? '') }).range(start, end))
       } else {
         const display = m[3] ? m[3].slice(1).trim() : target + (m[2] ?? '')
         decos.push(

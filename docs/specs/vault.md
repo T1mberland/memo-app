@@ -10,7 +10,11 @@ the draft stays in the editor and autosave pauses. A review dialog shows both
 versions and accepts a manually merged draft. Memo checks disk contents again
 when saving that merge. Native writers can still race the final commit.
 
+Settings stores vault-relative destinations for new notes and image attachments. Missing folders are created on use. Dropped attachments get unique filenames.
+
 # Tasks
 
 - [x] VAULT-001 Keep only the local-folder backend
 - [x] VAULT-002 Preserve both versions when an external edit conflicts with a save
+
+- [x] VAULT-003 Set default folders and import image attachments

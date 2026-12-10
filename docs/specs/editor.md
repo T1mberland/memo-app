@@ -33,6 +33,8 @@ Notes open in session tabs. Opening the same path selects its existing tab.
 The editor saves on a switch and holds unsaved drafts if a write is blocked.
 Closing a tab with an unresolved draft keeps it open for review.
 
+Drop local image files onto the editor to save them and insert Obsidian image embeds. Image embeds support paths and width hints. Note embeds show a plain-text excerpt for the note or named heading.
+
 # Tasks
 
 - [x] EDIT-005 Exit a fenced code block with Enter on a blank tail line
@@ -48,3 +50,5 @@ Closing a tab with an unresolved draft keeps it open for review.
 - [x] EDIT-008 Add Vim mode and configurable mappings
 
 - [x] EDIT-009 Open several notes in tabs
+
+- [x] EDIT-010 Drop images and render Obsidian embeds

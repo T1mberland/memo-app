@@ -212,6 +212,32 @@ export async function writeNote(
   await navigator.locks.request('memo:vault-write:' + root.name + '/' + path, write)
 }
 
+export const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|avif|bmp|ico|apng)$/i
+
+async function writeAttachment(root: FileSystemDirectoryHandle, folder: string, file: File) {
+  const extension = IMAGE_EXT.exec(file.name)?.[0]
+  if (!extension) throw new Error('Unsupported image format.')
+  const stem = file.name.slice(0, -extension.length).replace(/[<>:"/\\|?*[\]#%]|\p{Cc}/gu, '-').replace(/^\.+/, '').trim() || 'image'
+  return navigator.locks.request('memo:attachments:' + root.name + '/' + folder, async () => {
+    const dir = await makeDir(root, folder)
+    for (let suffix = 0; ; suffix++) {
+      const name = stem + (suffix ? ' ' + suffix : '') + extension
+      const path = folder ? folder + '/' + name : name
+      if (await pathExists(root, path)) continue
+      const handle = await dir.getFileHandle(name, { create: true })
+      const writer = await handle.createWritable()
+      try {
+        await writer.write(file)
+        await writer.close()
+        return path
+      } catch (error) {
+        await writer.abort().catch(() => {})
+        throw error
+      }
+    }
+  })
+}
+
 export async function createNote(root: FileSystemDirectoryHandle, dirPath = ''): Promise<string> {
   const dir = await resolveDir(root, dirPath)
   for (let n = 0; ; n++) {
@@ -234,11 +260,12 @@ export async function deleteNote(root: FileSystemDirectoryHandle, path: string):
 
 // --- directories ---
 
-export async function makeDir(root: FileSystemDirectoryHandle, path: string): Promise<void> {
+export async function makeDir(root: FileSystemDirectoryHandle, path: string): Promise<FileSystemDirectoryHandle> {
   let dir = root
   for (const seg of path.split('/').filter(Boolean)) {
     dir = await dir.getDirectoryHandle(seg, { create: true })
   }
+  return dir
 }
 
 export async function removeDir(root: FileSystemDirectoryHandle, path: string): Promise<void> {
@@ -312,6 +339,7 @@ export interface Vault {
   create(dirPath?: string): Promise<string>
   delete(path: string): Promise<void>
   assetFile(path: string): Promise<Blob>
+  addImage(folder: string, file: File): Promise<string>
   exists(path: string): Promise<boolean> // file or directory
   mkdir(path: string): Promise<void>
   rmdir(path: string): Promise<void> // refuses a folder that still has anything in it
@@ -350,8 +378,11 @@ export class LocalVault implements Vault {
   exists(path: string) {
     return pathExists(this.handle, path)
   }
-  mkdir(path: string) {
-    return makeDir(this.handle, path)
+  async mkdir(path: string) {
+    await makeDir(this.handle, path)
+  }
+  addImage(folder: string, file: File) {
+    return writeAttachment(this.handle, folder, file)
   }
   rmdir(path: string) {
     return removeDir(this.handle, path)

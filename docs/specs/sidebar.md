@@ -26,6 +26,8 @@ hover, active, or plain — with a short gradient fade over the end of the name.
 Hover, keyboard focus, or being the active note reveals it; it hides while a
 drag is live or the row is renaming. On touch it stays visible.
 
+Pinned, Recent, and Notes can be collapsed independently. Settings records application shortcuts for new note, search, sidebar toggle, and closing a tab.
+
 # Tasks
 
 - [x] SIDE-001 Pinned notes in the sidebar !high
@@ -82,3 +84,5 @@ drag is live or the row is renaming. On touch it stays visible.
     most recent note
   - Unpinning brings the note back to Recent if it is still fresh
   - The tree is untouched — it always lists every note
+
+- [x] SIDE-005 Collapse sidebar sections and configure application shortcuts

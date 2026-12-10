@@ -6,6 +6,7 @@ import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/lang
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { tags as t } from '@lezer/highlight'
 import { exitCodeBlock } from './codeBlock'
+import { imageDrop } from './imageDrop'
 import { isTouch } from './layout'
 import { livePreview } from './livePreview'
 import { mathSyntax } from './mathSyntax'
@@ -81,6 +82,7 @@ export function Editor() {
           syntaxHighlighting(markdownHighlight),
           livePreview,
           displayMath,
+          imageDrop,
           theme,
           EditorView.updateListener.of((u) => {
             if (u.docChanged) onEdit(u.state.doc.toString())

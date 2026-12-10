@@ -8,6 +8,7 @@ export interface Hit {
   path: string
   name: string
   line: string | null // the matching line of text; null when the name is what matched
+  length?: number
   at: number // where the match starts — within `line` if there is one, else within `name`
 }
 
@@ -35,13 +36,54 @@ function notesIn(nodes: TreeNode[], out: TreeNode[] = []): TreeNode[] {
   return out
 }
 
+type Term = { value: string; field: 'file' | 'path' | 'content' | 'any'; excluded: boolean }
+
+function parseQuery(query: string): Term[][] {
+  const groups: Term[][] = [[]]
+  for (const token of query.match(/(?:[^\s"|]+|"[^"]*"?)+|\|/g) ?? []) {
+    if (token === 'OR' || token === '|') {
+      if (groups.at(-1)?.length) groups.push([])
+      continue
+    }
+    if (token === 'AND') continue
+    const excluded = token.startsWith('-') && token.length > 1
+    const body = excluded ? token.slice(1) : token
+    const prefix = /^(file|path|content):/i.exec(body)
+    const field = (prefix ? prefix[1].toLowerCase() : 'any') as Term['field']
+    const value = body.slice(prefix?.[0].length ?? 0).replace(/^"|"$/g, '').toLowerCase()
+    if (value) groups.at(-1)!.push({ value, field, excluded })
+  }
+  return groups.filter((group) => group.length)
+}
+
+function matchQuery(groups: Term[][], note: TreeNode, text?: string): Hit | null {
+  const body = text?.toLowerCase()
+  const name = note.name.toLowerCase()
+  const path = note.path.toLowerCase()
+  for (const group of groups) {
+    const matches = group.every(({ value, field, excluded }) => {
+      const inName = (field === 'any' || field === 'file') && name.includes(value)
+      if (field === 'path') return path.includes(value) !== excluded
+      if (inName || field === 'file') return inName !== excluded
+      return body !== undefined && body.includes(value) !== excluded
+    })
+    if (!matches) continue
+    const term = group.find(({ value, field, excluded }) =>
+      !excluded && field !== 'path' && (field === 'content' || name.includes(value) || body?.includes(value)))
+    const at = term && term.field !== 'content' ? name.indexOf(term.value) : -1
+    const found = at < 0 && term && text !== undefined ? snippet(text, term.value) : null
+    return { path: note.path, name: note.name, line: null, at, length: term?.value.length ?? 0, ...found }
+  }
+  return null
+}
+
 export function searchNames(tree: TreeNode[], query: string): Hit[] {
-  const q = query.trim().toLowerCase()
-  if (!q) return []
+  const groups = parseQuery(query)
+  if (!groups.length) return []
   const hits: Hit[] = []
-  for (const n of notesIn(tree)) {
-    const at = n.name.toLowerCase().indexOf(q)
-    if (at !== -1) hits.push({ path: n.path, name: n.name, line: null, at })
+  for (const note of notesIn(tree)) {
+    const hit = matchQuery(groups, note)
+    if (hit) hits.push(hit)
     if (hits.length === LIMIT) break
   }
   return hits
@@ -51,34 +93,36 @@ export async function searchText(
   vault: Vault,
   tree: TreeNode[],
   query: string,
-  skip: Set<string>, // already matched by name; no point listing them twice
-  live: () => boolean, // false once the query has moved on — stops the scan mid-vault
+  skip: Set<string>,
+  live: () => boolean,
 ): Promise<Hit[]> {
-  const q = query.trim().toLowerCase()
-  if (q.length < MIN_TEXT) return []
+  if (query.trim().length < MIN_TEXT) return []
+  const groups = parseQuery(query).filter((group) => group.some((term) => term.field === 'any' || term.field === 'content'))
+  if (!groups.length) return []
   const notes = notesIn(tree).filter((n) => !skip.has(n.path))
   const hits: Hit[] = []
   for (let i = 0; i < notes.length && hits.length < LIMIT && live(); i += BATCH) {
     const batch = notes.slice(i, i + BATCH)
     const texts = await Promise.all(batch.map((n) => textOf(vault, n)))
-    for (const [j, n] of batch.entries()) {
-      const found = snippet(texts[j], q)
-      if (found && hits.length < LIMIT) hits.push({ path: n.path, name: n.name, ...found })
+    if (!live()) break
+    for (const [j, note] of batch.entries()) {
+      const hit = texts[j] === null ? null : matchQuery(groups, note, texts[j])
+      if (hit && hits.length < LIMIT) hits.push(hit)
     }
   }
   return hits
 }
 
-async function textOf(vault: Vault, note: TreeNode): Promise<string> {
+async function textOf(vault: Vault, note: TreeNode): Promise<string | null> {
   const known = cache.get(note.path)
   if (known?.mtime === note.mtime) return known.text
   // A note that will not read — deleted under us, permission withdrawn — is simply
   // not a match; one unreadable file must not sink the whole search.
   const text = await vault.read(note.path).then(
     (r) => r.text,
-    () => '',
+    () => null,
   )
-  cache.set(note.path, { mtime: note.mtime, text })
+  if (text !== null) cache.set(note.path, { mtime: note.mtime, text })
   return text
 }
 

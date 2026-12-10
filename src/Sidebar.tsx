@@ -54,6 +54,7 @@ export function Sidebar({ closing }: { closing?: boolean }) {
   // pause in the typing and lands underneath them.
   useEffect(() => {
     setTextHits([])
+    setScanning(false)
     const vault = useStore.getState().vault
     if (!vault || q.length < MIN_TEXT) return
     const skip = new Set(nameHits.map((h) => h.path))
@@ -254,11 +255,12 @@ function Results({ hits, query, scanning }: { hits: Hit[]; query: string; scanni
             : 'No matches'}
       </div>
       {hits.map((hit) => (
-        <HitRow key={hit.path} hit={hit} len={query.length} />
+        <HitRow key={hit.path} hit={hit} len={hit.length ?? query.length} />
       ))}
       {query.length < MIN_TEXT && (
         <div className="menu-note">Two letters or more also searches inside notes.</div>
       )}
+      <div className="menu-note">Use "exact phrases", file:, path:, content:, -exclude, or OR.</div>
       {scanning && count > 0 && <div className="menu-note">Still reading notes…</div>}
     </div>
   )
@@ -295,6 +297,7 @@ function HitRow({ hit, len }: { hit: Hit; len: number }) {
 }
 
 function mark(text: string, at: number, len: number) {
+  if (at < 0 || len <= 0) return text
   return (
     <>
       {text.slice(0, at)}

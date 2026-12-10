@@ -36,3 +36,26 @@ export function folderPath(value: string) {
   }
   return parts.join('/')
 }
+
+export const attachmentModes = {
+  root: 'Vault root',
+  fixed: 'Specified folder',
+  same: 'Same folder as the note',
+  subfolder: 'Subfolder beside the note',
+} as const
+
+export type AttachmentMode = keyof typeof attachmentModes
+
+export function attachmentMode(): AttachmentMode {
+  const mode = localStorage.getItem('memo:attachment-mode')
+  return mode && Object.hasOwn(attachmentModes, mode) ? mode as AttachmentMode : 'fixed'
+}
+
+export function attachmentDestination(noteFolder: string) {
+  switch (attachmentMode()) {
+    case 'root': return ''
+    case 'same': return noteFolder
+    case 'subfolder': return [noteFolder, folderPreference('images')].filter(Boolean).join('/')
+    case 'fixed': return folderPreference('images')
+  }
+}

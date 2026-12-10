@@ -1,3 +1,4 @@
+import { copyCodeButton } from './copyCode'
 import { mathDecoration } from './mathPreview'
 // Live preview: markdown renders styled with syntax marks hidden; the element
 // under the cursor/selection reveals its source (writer.computer / Obsidian style).
@@ -140,6 +141,16 @@ class WikilinkWidget extends WidgetType {
   }
 }
 
+class CopyCodeWidget extends WidgetType {
+  readonly code: string
+  constructor(code: string) {
+    super()
+    this.code = code
+  }
+  eq(other: CopyCodeWidget) { return this.code === other.code }
+  toDOM() { return copyCodeButton(this.code) }
+}
+
 class NoteEmbedWidget extends WidgetType {
   readonly target: string
   readonly heading: string
@@ -158,7 +169,7 @@ class NoteEmbedWidget extends WidgetType {
     void resolveNoteEmbed(this.target, this.heading.slice(1)).then(async (note) => {
       if (note === null) return
       const { renderNoteEmbed } = await import('./noteEmbed')
-      renderNoteEmbed(container, note.text, note.path, () => view.requestMeasure())
+      renderNoteEmbed(container, note.text, note.path, this.heading.slice(1), () => view.requestMeasure())
     }).catch(() => {})
     return container
   }
@@ -201,6 +212,24 @@ function build(view: EditorView): DecorationSet {
         }
         if (node.name === 'FencedCode') {
           lineClass(node.from, node.to, 'cm-codeblock')
+          const opening = doc.lineAt(node.from)
+          const last = node.node.lastChild
+          const end = last?.name === 'CodeMark' && last.from > opening.to
+            ? doc.lineAt(last.from).from - 1
+            : node.to
+          if (opening.to >= from && opening.to <= to && end > opening.to) {
+            const quoted = node.node.getChildren('QuoteMark')
+            const code = doc.sliceString(opening.to + 1, end)
+            const lines = code.split('\n')
+            for (const mark of quoted) {
+              const line = doc.lineAt(mark.from)
+              const i = line.number - opening.number - 1
+              if (i >= 0 && i < lines.length) {
+                lines[i] = lines[i].slice(mark.to - line.from).replace(/^ /, '')
+              }
+            }
+            decos.push(Decoration.widget({ widget: new CopyCodeWidget(lines.join('\n')), side: 1 }).range(opening.to))
+          }
           return touches(node.from, node.to) ? false : undefined
         }
         if (

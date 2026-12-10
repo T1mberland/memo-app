@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { folderPath, folderPreference, keyChord, shortcut, shortcutActions, defaultShortcuts, type ShortcutAction } from './preferences'
+import { attachmentMode, attachmentModes, type AttachmentMode, folderPath, folderPreference, keyChord, shortcut, shortcutActions, defaultShortcuts, type ShortcutAction } from './preferences'
 
 const actions = Object.keys(shortcutActions) as ShortcutAction[]
 
 export function WorkspaceSettings() {
   const [notes, setNotes] = useState(() => folderPreference('notes'))
+  const [mode, setMode] = useState(attachmentMode)
   const [images, setImages] = useState(() => folderPreference('images'))
   const [bindings, setBindings] = useState(() =>
     Object.fromEntries(actions.map((action) => [action, shortcut(action)])) as Record<ShortcutAction, string>,
@@ -16,10 +17,12 @@ export function WorkspaceSettings() {
     <form className="workspace-settings" onSubmit={(event) => {
       event.preventDefault()
       try {
-        const paths = { notes: folderPath(notes), images: folderPath(images) }
+        const paths = { notes: folderPath(notes), images: mode === 'fixed' || mode === 'subfolder' ? folderPath(images) : folderPreference('images') }
+        if (mode === 'subfolder' && !paths.images) throw new Error('Enter an attachment subfolder.')
         const assigned = actions.map((action) => bindings[action]).filter(Boolean)
         if (new Set(assigned).size !== assigned.length) throw new Error('Assign each shortcut to one action.')
         if (assigned.includes('Mod+s')) throw new Error('Mod+s is reserved for saving the current note.')
+        localStorage.setItem('memo:attachment-mode', mode)
         for (const kind of ['notes', 'images'] as const) localStorage.setItem('memo:folder:' + kind, paths[kind])
         for (const action of actions) localStorage.setItem('memo:shortcut:' + action, bindings[action])
         setNotes(paths.notes)
@@ -34,10 +37,15 @@ export function WorkspaceSettings() {
       <label>New note folder
         <input className="text-input" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Vault root" />
       </label>
-      <label>Image attachment folder
-        <input className="text-input" value={images} onChange={(event) => setImages(event.target.value)} placeholder="Vault root" />
+      <label>Image attachment location
+        <select className="text-input" value={mode} onChange={(event) => setMode(event.target.value as AttachmentMode)}>
+          {Object.entries(attachmentModes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
       </label>
-      <small>Paths are relative to the vault. Leave blank to use its root.</small>
+      {(mode === 'fixed' || mode === 'subfolder') && <label>Image attachment folder
+        <input className="text-input" value={images} onChange={(event) => setImages(event.target.value)} placeholder={mode === 'subfolder' ? 'attachments' : 'Vault root'} />
+      </label>}
+      <small>{mode === 'subfolder' ? 'The image subfolder is relative to the note.' : 'Folder paths are relative to the vault.'}</small>
       <fieldset>
         <legend>Shortcuts</legend>
         <small>Focus a field and press a shortcut. Mod is Ctrl or Cmd. Backspace clears it.</small>

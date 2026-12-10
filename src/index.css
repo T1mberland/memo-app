@@ -1354,3 +1354,41 @@ img.cm-image-broken {
 .cm-note-embed table { border-collapse: collapse; }
 .cm-note-embed :is(th, td) { padding: 0.25em 0.5em; border: 1px solid var(--border); }
 .cm-note-embed img { max-width: 100%; }
+
+dialog.settings-panel {
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--fg);
+}
+
+dialog.settings-panel::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.settings-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+}
+
+.copy-code,
+.open-note-embed {
+  margin-inline-start: 0.6em;
+  padding: 0.1em 0.5em;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font: 0.8rem system-ui;
+  cursor: pointer;
+}
+
+.copy-code:hover,
+.open-note-embed:hover { color: var(--fg); }

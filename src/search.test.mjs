@@ -86,6 +86,7 @@ assert.deepEqual(flour[0], {
   name: 'Bread',
   line: 'flour, water, salt',
   at: 0,
+  length: 5,
 }, 'a text hit carries the line it matched on')
 
 const before = reads
@@ -130,5 +131,12 @@ assert.equal(searchNames(many, 'note').length, LIMIT, 'name hits are capped')
 forgetSearchCache()
 const all = { read: () => Promise.resolve({ text: 'flour', mtime: 1 }) }
 assert.equal((await searchText(all, many, 'flour', new Set(), live)).length, LIMIT, 'text hits are capped')
+
+assert.deepEqual(
+  (await searchText(vault, tree, 'path:Recipes content:"flour, water" -salt OR file:Meeting content:agreed', new Set(), live)).map((hit) => hit.path),
+  ['Meeting notes.md'],
+)
+assert.deepEqual(searchNames(tree, 'path:Recipes -file:Bread').map((hit) => hit.path), ['Recipes/Soup.md'])
+assert.deepEqual(searchNames(tree, 'file:"meeting notes"').map((hit) => hit.path), ['Meeting notes.md'])
 
 console.log('search ok')

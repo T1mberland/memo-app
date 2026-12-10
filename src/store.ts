@@ -795,18 +795,9 @@ export function resolveAsset(src: string, sourcePath?: string): Promise<string |
       raw = raw.replace(/^\.\//, '')
       const candidates = [raw]
       if (noteDir) {
-        const relative = noteDir + '/' + raw
-        const parts: string[] = []
-        for (const part of relative.split('/')) {
-          if (part === '..') {
-            if (!parts.length) break
-            parts.pop()
-          } else if (part && part !== '.') parts.push(part)
-        }
-        if (parts.length) {
-          if (sourcePath) candidates.unshift(parts.join('/'))
-          else candidates.push(parts.join('/'))
-        }
+        const relative = normalizeVaultPath(noteDir + '/' + raw)
+        if (relative && sourcePath) candidates.unshift(relative)
+        else if (relative) candidates.push(relative)
       }
       const byName = assetIndex.get(raw.split('/').pop()!.toLowerCase())
       if (byName) candidates.push(byName)
@@ -824,15 +815,28 @@ export function resolveAsset(src: string, sourcePath?: string): Promise<string |
   return cached
 }
 
-export async function resolveNoteEmbed(target: string, heading: string): Promise<{ text: string; path: string } | null> {
+function normalizeVaultPath(path: string) {
+  const parts: string[] = []
+  for (const part of path.split('/')) {
+    if (part === '..') {
+      if (!parts.length) return null
+      parts.pop()
+    } else if (part && part !== '.') parts.push(part)
+  }
+  return parts.join('/')
+}
+
+export async function resolveNoteEmbed(target: string, heading: string, sourcePath?: string, allowCurrent = false): Promise<{ text: string; path: string } | null> {
   const { vault, activePath } = useStore.getState()
   if (!vault) return null
   const direct = /\.md$/i.test(target) ? target : target + '.md'
-  const noteDir = activePath?.slice(0, Math.max(0, activePath.lastIndexOf('/')))
+  const current = sourcePath ?? activePath
+  const noteDir = current ? dirOf(current) : ''
+  const relative = normalizeVaultPath(noteDir + '/' + direct)
   const indexed = mdIndex.get(target.split('/').pop()!.toLowerCase().replace(/\.md$/, ''))
-  const candidates = [...new Set([noteDir ? noteDir + '/' + direct : direct, direct, indexed])]
+  const candidates = [...new Set([target.startsWith('/') ? direct.slice(1) : relative, direct, indexed])]
   for (const candidate of candidates) {
-    if (!candidate || candidate === activePath) continue
+    if (!candidate || (!allowCurrent && candidate === activePath)) continue
     const note = await vault.read(candidate).catch(() => null)
     if (!note) continue
     let excerpt = note.text

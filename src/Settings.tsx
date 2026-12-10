@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useEffect, useRef, useState } from 'react'
 import { editorView } from './viewRef'
 import { WorkspaceSettings } from './WorkspaceSettings'
 import { THEMES, useStore, type Theme } from './store'
@@ -22,24 +23,30 @@ export function Settings() {
   const theme = useStore((s) => s.theme)
   const setTheme = useStore((s) => s.setTheme)
 
+  const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSettingsOpen(false)
-        editorView?.focus()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [setSettingsOpen])
+    dialog.current?.showModal()
+  }, [])
 
-  return (
-    <div className="settings-overlay" onMouseDown={() => {
-      setSettingsOpen(false)
-      editorView?.focus()
+  const close = () => {
+    dialog.current?.close()
+    setSettingsOpen(false)
+    editorView?.focus()
+  }
+
+  return createPortal(
+    <dialog ref={dialog} className="settings-panel" aria-label="Settings" onCancel={(event) => {
+      event.preventDefault()
+      close()
+    }} onClick={(event) => {
+      if (event.target !== event.currentTarget) return
+      const rect = event.currentTarget.getBoundingClientRect()
+      if (event.clientX < rect.left || event.clientX > rect.right ||
+          event.clientY < rect.top || event.clientY > rect.bottom) close()
     }}>
-      <div className="settings-panel" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="settings-title">Settings</div>
+        <div className="settings-title">Settings
+          <button type="button" className="btn" onClick={close}>Close</button>
+        </div>
         <WorkspaceSettings />
 
         <label className="settings-row">
@@ -97,7 +104,6 @@ export function Settings() {
             ))}
           </div>
         </div>
-      </div>
-    </div>
+    </dialog>, document.body,
   )
 }

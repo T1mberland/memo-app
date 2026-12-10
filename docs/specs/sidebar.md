@@ -28,6 +28,8 @@ drag is live or the row is renaming. On touch it stays visible.
 
 Pinned, Recent, and Notes can be collapsed independently. Settings records application shortcuts for new note, search, sidebar toggle, and closing a tab.
 
+Search supports AND, OR, quoted phrases, exclusions, and file:, path:, and content: filters. Terms separated by spaces are joined with AND.
+
 # Tasks
 
 - [x] SIDE-001 Pinned notes in the sidebar !high
@@ -86,3 +88,5 @@ Pinned, Recent, and Notes can be collapsed independently. Settings records appli
   - The tree is untouched — it always lists every note
 
 - [x] SIDE-005 Collapse sidebar sections and configure application shortcuts
+
+- [x] SIDE-006 Search with phrases, filters, exclusions, and alternatives

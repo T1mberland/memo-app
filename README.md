@@ -48,10 +48,23 @@ a production build, run npm run build and serve dist/ over HTTPS or localhost.
   paths relative to the vault. A folder's own New note button uses that folder.
 - Drop local images into a note to save copies in the attachment folder and
   insert ![[path/to/image.png]] links. Use ![[image.png|300]] for a width hint.
-  Use ![[Note#Heading]] to display the section as rendered Markdown.
+  Use ![[Note#Heading]] to display the section as rendered Markdown. Click
+  an embed to open its source note. Internal links inside an embed work too.
+  The attachment location can also follow the note's folder or a subfolder
+  inside that folder.
 - Click **Pinned**, **Recent**, or **Notes** to collapse that section.
 - Record shortcuts in Settings. The default for a new note is Ctrl+Alt+N on
   Windows/Linux and Cmd+Option+N on Mac. Use **Save preferences** to apply them.
+
+## Search and copy
+
+Spaces combine search terms. Use double quotes around a phrase, a minus sign
+to exclude a term, and OR to match either group. The file:, path:, and content:
+operators restrict which field is searched.
+
+    path:research content:"free probability" -draft OR file:seminar
+
+Use **Copy** on a fenced code block to copy its contents without the fence.
 
 ## Vim mode
 

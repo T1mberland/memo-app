@@ -1,8 +1,8 @@
 import { ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view'
 import { tell } from './dialog'
-import { folderPreference } from './preferences'
+import { attachmentDestination } from './preferences'
 import { useStore } from './store'
-import { IMAGE_EXT } from './vault'
+import { dirOf, IMAGE_EXT } from './vault'
 
 export const imageDrop = ViewPlugin.fromClass(
   class {
@@ -18,12 +18,12 @@ export const imageDrop = ViewPlugin.fromClass(
     }
 
     async insert(view: EditorView, files: File[], position: number) {
-      const { vault } = useStore.getState()
+      const { vault, activePath } = useStore.getState()
       if (!vault) return
       const drop = { position }
       this.pending.add(drop)
       try {
-        const folder = folderPreference('images')
+        const folder = attachmentDestination(dirOf(activePath ?? ''))
         for (const file of files) {
           if (this.disposed) return
           const path = await vault.addImage(folder, file)

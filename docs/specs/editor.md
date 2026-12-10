@@ -35,6 +35,8 @@ Closing a tab with an unresolved draft keeps it open for review.
 
 Drop local image files onto the editor to save them and insert Obsidian image embeds. Image embeds support paths and width hints. Note embeds render Markdown for the note or named heading.
 
+Fenced code blocks have a Copy button. Click a rendered note embed to open its source. Wikilinks and relative Markdown note links inside the embed open vault notes.
+
 # Tasks
 
 - [x] EDIT-005 Exit a fenced code block with Enter on a blank tail line
@@ -54,3 +56,5 @@ Drop local image files onto the editor to save them and insert Obsidian image em
 - [x] EDIT-010 Drop images and render Obsidian embeds
 
 - [x] EDIT-011 Render Markdown in note embeds
+
+- [x] EDIT-012 Copy fenced code and navigate note embeds

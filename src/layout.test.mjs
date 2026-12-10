@@ -800,7 +800,7 @@ try {
   await lo.waitForSelector('.cm-vim-panel', { state: 'detached' })
 
   // Tabs reuse open paths and preserve a conflicting draft during navigation.
-  await disk(lo, 'write', 'Second.md', '# Second\n\n**Other note**\n\n- Item with $x^2$\n\n`code`\n\n<em>raw HTML</em>')
+  await disk(lo, 'write', 'Second.md', '# Second\n\n**Other note**\n\n- Item with $x^2$\n\n`code`\n\n<em>raw HTML</em>\n\n[[Local note|Wiki target]]\n\n[Markdown target](Local%20note.md)\n\n```js\nconst n = 1\n```')
   await lo.evaluate(() => window.dispatchEvent(new Event('focus')))
   await lo.locator('.tree [data-path="Second.md"]').click()
   const tabs = lo.getByRole('navigation', { name: 'Open notes' })
@@ -878,6 +878,32 @@ try {
     'dropped image links render',
   )
 
+  const noteTabs = lo.getByRole('navigation', { name: 'Open notes' })
+  await lo.locator('.cm-note-embed').getByRole('link', { name: 'Wiki target' }).click()
+  await waitFor(() => noteTabs.getByRole('button', { name: 'Local note', exact: true }).getAttribute('aria-current'), (value) => value === 'page', 'wikilink in note embed opens the target')
+  const reopenEmbed = async () => {
+    await noteTabs.getByRole('button', { name: 'Untitled', exact: true }).click()
+    await editor.press('Control+End')
+    await lo.locator('.cm-note-embed').waitFor()
+  }
+  await reopenEmbed()
+  await lo.locator('.cm-note-embed').getByRole('link', { name: 'Markdown target' }).click()
+  await waitFor(() => noteTabs.getByRole('button', { name: 'Local note', exact: true }).getAttribute('aria-current'), (value) => value === 'page', 'Markdown link in note embed opens the target')
+  await reopenEmbed()
+  await lo.locator('.cm-note-embed').getByRole('button', { name: 'Open note' }).click()
+  await waitFor(() => noteTabs.getByRole('button', { name: 'Second', exact: true }).getAttribute('aria-current'), (value) => value === 'page', 'note embed opens its source')
+  await editor.getByRole('button', { name: 'Copy code' }).click()
+  await waitFor(() => lo.evaluate(() => navigator.clipboard.readText()), (text) => text === 'const n = 1', 'copy excludes fence delimiters and language')
+
+  await lo.setViewportSize({ width: 900, height: 450 })
+  await lo.click('.sidebar-header [title="Settings"]')
+  const settings = lo.getByRole('dialog', { name: 'Settings' })
+  await settings.getByLabel('Image attachment location').selectOption('same')
+  await settings.getByRole('button', { name: 'Save preferences' }).click()
+  await settings.getByText('Preferences saved').waitFor()
+  await settings.getByRole('button', { name: 'Vesper' }).click()
+  await settings.getByRole('button', { name: 'Close', exact: true }).click()
+  await settings.waitFor({ state: 'detached' })
   if (process.env.SHOTS) {
     const shot = (page, name) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
     // the phone rename test leaves the drawer open

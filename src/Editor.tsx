@@ -3,6 +3,7 @@ import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView, keymap, placeholder, scrollPastEnd } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language'
+import { languages } from '@codemirror/language-data'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { tags as t } from '@lezer/highlight'
 import { exitCodeBlock } from './codeBlock'
@@ -19,6 +20,7 @@ import { setEditorView } from './viewRef'
 const mono = "ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace"
 
 const vimCompartment = new Compartment()
+const markdownCompartment = new Compartment()
 const indentCompartment = new Compartment()
 const indentConf = (n: number) => [EditorState.tabSize.of(n), indentUnit.of(' '.repeat(n))]
 
@@ -38,9 +40,25 @@ const markdownHighlight = HighlightStyle.define([
   { tag: t.contentSeparator, color: 'var(--muted)' },
 ])
 
+const codeHighlightStyle = HighlightStyle.define([
+  { tag: [t.keyword, t.modifier, t.controlKeyword, t.operatorKeyword], class: 'memo-code-keyword' },
+  { tag: [t.string, t.regexp, t.escape], class: 'memo-code-string' },
+  { tag: [t.number, t.bool, t.null, t.atom], class: 'memo-code-number' },
+  { tag: [t.comment, t.lineComment, t.blockComment], class: 'memo-code-comment' },
+  { tag: [t.typeName, t.className, t.function(t.variableName)], class: 'memo-code-name' },
+])
+
+function markdownConfig(highlightCode: boolean) {
+  return [
+    markdown({ base: markdownLanguage, extensions: mathSyntax, codeLanguages: highlightCode ? languages : [] }),
+    ...(highlightCode ? [syntaxHighlighting(codeHighlightStyle)] : []),
+  ]
+}
+
 const theme = EditorView.theme({
   '&': { height: '100%', fontSize: '16px', backgroundColor: 'transparent' },
   '&.cm-focused': { outline: 'none' },
+  '.cm-cursor': { borderLeftColor: 'var(--fg)', borderLeftWidth: '2px' },
   '.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.7' },
   '.cm-content': {
     maxWidth: '44rem',
@@ -62,6 +80,11 @@ export function Editor() {
   const viewRef = useRef<EditorView | null>(null)
   const docVersion = useStore((s) => s.docVersion)
   const tabSize = useStore((s) => s.tabSize)
+  const codeHighlight = useStore((s) => s.codeHighlight)
+
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: markdownCompartment.reconfigure(markdownConfig(codeHighlight)) })
+  }, [codeHighlight])
 
   useEffect(() => {
     viewRef.current?.dispatch({ effects: indentCompartment.reconfigure(indentConf(tabSize)) })
@@ -76,7 +99,7 @@ export function Editor() {
           indentCompartment.of(indentConf(useStore.getState().tabSize)),
           history(),
           vimCompartment.of([]),
-          markdown({ base: markdownLanguage, extensions: mathSyntax }), // GFM: tables, task lists, strikethrough
+          markdownCompartment.of(markdownConfig(useStore.getState().codeHighlight)),
           EditorView.lineWrapping,
           scrollPastEnd(),
           placeholder('Start writing…'),

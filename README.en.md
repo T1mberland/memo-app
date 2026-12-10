@@ -95,6 +95,8 @@ are also available. For example:
 Save the mappings to keep them in the vault. This setting uses the
 CodeMirror Vim implementation.
 
+Fenced code with a language label is highlighted by default. Toggle **Code syntax highlighting** in Settings. Click a rendered equation to edit it and review any LaTeX error.
+
 ## Development
 
     npm run lint

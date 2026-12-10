@@ -28,6 +28,7 @@ const SIDEBAR_OPEN = 'mdd:sidebar-open'
 const SIDEBAR_WIDTH = 'mdd:sidebar-width'
 const RECENTS = 'mdd:recents'
 const VIM_ENABLED = 'memo:vim-enabled'
+const CODE_HIGHLIGHT = 'memo:code-highlight'
 const VIM_MAPPINGS = 'memo:vim-mappings'
 const TAB_SIZE = 'mdd:tab-size'
 const THEME = 'mdd:theme'
@@ -157,6 +158,7 @@ function storedPreferences() {
     collapsedDirs: new Set(storedStrings(COLLAPSED)),
     vimEnabled: vaultSettings.getItem(VIM_ENABLED) === 'true',
     vimMappings,
+    codeHighlight: vaultSettings.getItem(CODE_HIGHLIGHT) !== 'false',
     tabSize: vaultSettings.getItem(TAB_SIZE) === '4' ? 4 : 2,
     theme: storedTheme(),
     sort: storedSort(),
@@ -197,6 +199,8 @@ interface Store {
   collapsedDirs: Set<string>
   settingsOpen: boolean
   tabSize: number
+  codeHighlight: boolean
+  setCodeHighlight: (enabled: boolean) => void
   vimEnabled: boolean
   vimMappings: string
   setVimEnabled: (enabled: boolean) => void
@@ -766,6 +770,11 @@ export const useStore = create<Store>()((set, get) => {
     },
 
     setSettingsOpen: (open) => set({ settingsOpen: open }),
+
+    setCodeHighlight: (enabled) => {
+      vaultSettings.setItem(CODE_HIGHLIGHT, String(enabled))
+      set({ codeHighlight: enabled })
+    },
 
     setVimEnabled: (enabled) => {
       vaultSettings.setItem(VIM_ENABLED, String(enabled))

@@ -46,6 +46,10 @@ Typing [[ shows note suggestions under the cursor. Filter by filename or
 path, and select with the arrow keys and Enter or click a result. Nested
 notes use vault-relative targets to disambiguate duplicate names.
 
+The Vim Insert caret uses the active theme color. Click rendered formulas
+to expose their Markdown source. A failed LaTeX preview shows the error and
+the formula source. Fenced code syntax highlighting is a vault preference.
+
 # Tasks
 
 - [x] EDIT-005 Exit a fenced code block with Enter on a blank tail line
@@ -73,3 +77,5 @@ notes use vault-relative targets to disambiguate duplicate names.
 - [x] EDIT-014 Show an editable filename above each note
 
 - [x] EDIT-015 Complete wikilinks from vault notes
+
+- [x] EDIT-016 Improve Vim caret, math editing, and code highlighting

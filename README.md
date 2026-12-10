@@ -58,6 +58,8 @@ Settings で **Vim mode** を有効にします。Insert モードで `jk` を�
 
 キーマップは vault に保存されます。Vim モードには CodeMirror の Vim 実装を使用しています。
 
+言語名付きのコードブロックは構文ハイライトされます。Settings の **Code syntax highlighting** で切り替えられます。数式はクリックして編集でき、描画に失敗した場合は LaTeX のエラーが表示されます。
+
 ## 開発
 
     npm run lint

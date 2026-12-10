@@ -17,22 +17,32 @@ class MathWidget extends WidgetType {
   readonly source: string
   readonly display: boolean
   readonly raw: string
+  readonly from: number
 
-  constructor(source: string, display: boolean, raw: string) {
+  constructor(source: string, display: boolean, raw: string, from: number) {
     super()
     this.source = source
     this.display = display
     this.raw = raw
+    this.from = from
   }
 
   eq(other: MathWidget) {
-    return this.raw === other.raw && this.display === other.display
+    return this.raw === other.raw && this.display === other.display && this.from === other.from
   }
 
   toDOM(view: EditorView) {
     const host = document.createElement('span')
     host.className = this.display ? 'memo-display-math' : 'memo-inline-math'
     host.textContent = this.raw
+    host.addEventListener('mousedown', (event) => {
+      if (event.button !== 0) return
+      event.preventDefault()
+      event.stopPropagation()
+      const delimiter = this.display || this.raw.startsWith('\\') ? 2 : 1
+      view.dispatch({ selection: { anchor: this.from + delimiter }, scrollIntoView: true })
+      view.focus()
+    })
     void loadRenderer().then(({ default: katex }) => {
       katex.render(this.source, host, {
         displayMode: this.display,
@@ -43,8 +53,16 @@ class MathWidget extends WidgetType {
         macros: { '\\Tr': '\\operatorname{Tr}', '\\Var': '\\operatorname{Var}' },
       })
       view.requestMeasure()
-    }).catch(() => {
-      host.textContent = this.raw
+    }).catch((error: unknown) => {
+      const message = document.createElement('span')
+      message.className = 'memo-math-error'
+      message.setAttribute('role', 'status')
+      const detail = error instanceof Error ? error.message.replace(/^KaTeX parse error:\s*/, '') : String(error)
+      message.textContent = 'LaTeX error: ' + detail
+      const source = document.createElement('code')
+      source.textContent = this.raw
+      host.replaceChildren(message, source)
+      view.requestMeasure()
     })
     return host
   }
@@ -61,7 +79,7 @@ export function mathDecoration(state: EditorState, from: number, to: number, dis
   const standalone = !state.doc.sliceString(state.doc.lineAt(from).from, from).trim() &&
     !state.doc.sliceString(to, state.doc.lineAt(to).to).trim()
   return Decoration.replace({
-    widget: new MathWidget(raw.slice(delimiter, -delimiter).trim(), display, raw),
+    widget: new MathWidget(raw.slice(delimiter, -delimiter).trim(), display, raw, from),
     block: display && (standalone || raw.includes('\n')),
   }).range(from, to)
 }

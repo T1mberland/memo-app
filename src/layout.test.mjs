@@ -977,6 +977,35 @@ try {
   assert.equal(await lo.locator('html').getAttribute('data-theme'), 'vesper', 'vault settings win on reload')
   assert.equal(await readSetting(lo, 'memo:vim-enabled'), 'true')
 
+  await disk(lo, 'write', 'Render.md', [
+    'Render check', '', '$$', 'x + 1', '$$', '', '$\\unknownMemoCommand$', '',
+    'FENCEjs', 'const message = "Memo"', 'FENCE', '',
+  ].join('\n').replaceAll('FENCE', String.fromCharCode(96).repeat(3)))
+  await lo.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await lo.locator('.tree [data-path="Render.md"]').click()
+  await lo.waitForSelector('.memo-display-math .katex')
+  await lo.waitForSelector('.memo-math-error:has-text("LaTeX error")')
+  await lo.waitForSelector('.memo-code-keyword:has-text("const")')
+  await lo.keyboard.press('i')
+  await waitFor(
+    () => lo.locator('.cm-cursor:not(.cm-fat-cursor)').first().evaluate((el) => {
+      const cursor = getComputedStyle(el)
+      return cursor.display !== 'none' && cursor.borderLeftColor === getComputedStyle(el.closest('.cm-editor')).color
+    }),
+    Boolean,
+    'Vim Insert caret inherits the visible theme color',
+  )
+  await lo.locator('.memo-display-math').first().click()
+  await lo.keyboard.insertText(' ')
+  await lo.keyboard.type('jk:w')
+  await lo.keyboard.press('Enter')
+  await waitFor(() => disk(lo, 'read', 'Render.md').catch(() => null),
+    (text) => text?.includes('$$ \nx + 1'), 'clicking display math exposes its source in Vim Insert mode')
+  await lo.click('.sidebar-header [title="Settings"]')
+  await lo.getByRole('checkbox', { name: 'Code syntax highlighting' }).uncheck()
+  await lo.keyboard.press('Escape')
+  await lo.waitForSelector('.memo-code-keyword', { state: 'detached' })
+
   if (process.env.SHOTS) {
     const shot = (page, name) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
     // the phone rename test leaves the drawer open

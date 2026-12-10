@@ -7,7 +7,7 @@ const legacyKeys = [
   'mdd:last-file', 'mdd:sidebar-open', 'mdd:sidebar-width', 'mdd:recents',
   'mdd:tab-size', 'mdd:theme', 'mdd:outline-width', 'mdd:collapsed-dirs',
   'mdd:sort', 'mdd:manual-order', 'mdd:pinned',
-  'memo:vim-enabled', 'memo:vim-mappings', 'memo:attachment-mode',
+  'memo:vim-enabled', 'memo:vim-mappings', 'memo:code-highlight', 'memo:attachment-mode',
   'memo:folder:notes', 'memo:folder:images',
   'memo:shortcut:newNote', 'memo:shortcut:search', 'memo:shortcut:sidebar', 'memo:shortcut:closeTab',
   'memo:collapsed-section:Pinned', 'memo:collapsed-section:Recent', 'memo:collapsed-section:Notes',

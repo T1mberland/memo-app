@@ -15,6 +15,8 @@ export function Settings() {
   const setSettingsOpen = useStore((s) => s.setSettingsOpen)
   const tabSize = useStore((s) => s.tabSize)
   const setTabSize = useStore((s) => s.setTabSize)
+  const codeHighlight = useStore((s) => s.codeHighlight)
+  const setCodeHighlight = useStore((s) => s.setCodeHighlight)
   const vimEnabled = useStore((s) => s.vimEnabled)
   const setVimEnabled = useStore((s) => s.setVimEnabled)
   const vimMappings = useStore((s) => s.vimMappings)
@@ -48,6 +50,11 @@ export function Settings() {
           <button type="button" className="btn" onClick={close}>Close</button>
         </div>
         <WorkspaceSettings />
+
+        <label className="settings-row">
+          <span className="settings-label">Code syntax highlighting</span>
+          <input type="checkbox" checked={codeHighlight} onChange={(event) => setCodeHighlight(event.target.checked)} />
+        </label>
 
         <label className="settings-row">
           <span className="settings-label">Vim mode</span>

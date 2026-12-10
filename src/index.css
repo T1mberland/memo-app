@@ -1421,3 +1421,37 @@ dialog.settings-panel::backdrop {
 @media (max-width: 700px) {
   .note-title { padding: 1rem 1rem 0; }
 }
+
+.memo-math-error {
+  display: block;
+  color: #9c2424;
+  background: color-mix(in srgb, #f05a5a 14%, var(--bg));
+  border-inline-start: 3px solid currentColor;
+  padding: 0.25em 0.6em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.memo-code-keyword { color: #8244a5; }
+.memo-code-string { color: #2e703f; }
+.memo-code-number { color: #9a4700; }
+.memo-code-comment { color: var(--muted); font-style: italic; }
+.memo-code-name { color: #2065a0; }
+
+:root[data-theme="dark"], :root[data-theme="vesper"] {
+  .memo-math-error { color: #ffa1a1; }
+  .memo-code-keyword { color: #d3a0f1; }
+  .memo-code-string { color: #9cda93; }
+  .memo-code-number { color: #f8b477; }
+  .memo-code-name { color: #91c7ff; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    .memo-math-error { color: #ffa1a1; }
+    .memo-code-keyword { color: #d3a0f1; }
+    .memo-code-string { color: #9cda93; }
+    .memo-code-number { color: #f8b477; }
+    .memo-code-name { color: #91c7ff; }
+  }
+}

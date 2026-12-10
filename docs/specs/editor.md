@@ -16,7 +16,7 @@ cursor leaves that line — it never overwrites a chosen name or an existing fil
 
 Autosave fires on idle and on ⌘S. Edits made outside the app (Obsidian,
 Syncthing, git) are picked up when the window regains focus. An outline panel
-tracks scroll position and jumps on click. Dark mode, word count, adjustable tab
+updates as headings change, tracks scroll position, and jumps on click. Dark mode, word count, adjustable tab
 size, Vesper theme.
 
 KaTeX renders inline math with dollar or parenthesis delimiters and display math
@@ -79,3 +79,5 @@ the formula source. Fenced code syntax highlighting is a vault preference.
 - [x] EDIT-015 Complete wikilinks from vault notes
 
 - [x] EDIT-016 Improve Vim caret, math editing, and code highlighting
+
+- [x] EDIT-017 Keep the outline up to date when saving manually

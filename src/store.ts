@@ -51,6 +51,7 @@ let liveText: string | null = null
 let savedText = ''
 let saving: Promise<void> | undefined
 let openRequest = 0
+let outlineTimer: ReturnType<typeof setTimeout> | undefined
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 
 // Vault-wide name indexes, rebuilt on every tree refresh.
@@ -497,11 +498,16 @@ export const useStore = create<Store>()((set, get) => {
     onEdit: (text) => {
       liveText = text
       if (!get().dirty) set({ dirty: true })
+      clearTimeout(outlineTimer)
+      const { docVersion } = get()
+      outlineTimer = setTimeout(() => {
+        const current = get()
+        if (current.activePath && current.docVersion === docVersion) {
+          set({ outline: extractOutline(text) })
+        }
+      }, 80)
       clearTimeout(saveTimer)
-      saveTimer = setTimeout(() => {
-        set({ outline: extractOutline(liveText ?? '') })
-        void get().saveNow()
-      }, 800)
+      saveTimer = setTimeout(() => { void get().saveNow() }, 800)
     },
 
     saveNow: async (autoTitle = true) => {

@@ -20,12 +20,12 @@ const BATCH = 8 // reads in flight
 const SNIPPET = 120 // characters of the matching line to keep
 const LEAD = 16 // ...of which this many come before the match itself
 
-const cache = new Map<string, { mtime: number; text: string }>()
+let cache = new Map<string, { mtime: number; text: string }>()
 
 // Another vault can hold the same path with the same mtime, and it would be
 // served this vault's text. Cheap insurance, called when the vault is swapped.
 export function forgetSearchCache(): void {
-  cache.clear()
+  cache = new Map()
 }
 
 function notesIn(nodes: TreeNode[], out: TreeNode[] = []): TreeNode[] {
@@ -56,17 +56,20 @@ function parseQuery(query: string): Term[][] {
   return groups.filter((group) => group.length)
 }
 
+function matchesMetadata(term: Term, name: string, path: string): boolean | undefined {
+  if (term.field === 'path') return path.includes(term.value) !== term.excluded
+  if (term.field === 'file') return name.includes(term.value) !== term.excluded
+  if (term.field === 'any' && name.includes(term.value)) return !term.excluded
+  return undefined
+}
+
 function matchQuery(groups: Term[][], note: TreeNode, text?: string): Hit | null {
   const body = text?.toLowerCase()
   const name = note.name.toLowerCase()
   const path = note.path.toLowerCase()
   for (const group of groups) {
-    const matches = group.every(({ value, field, excluded }) => {
-      const inName = (field === 'any' || field === 'file') && name.includes(value)
-      if (field === 'path') return path.includes(value) !== excluded
-      if (inName || field === 'file') return inName !== excluded
-      return body !== undefined && body.includes(value) !== excluded
-    })
+    const matches = group.every((term) =>
+      matchesMetadata(term, name, path) ?? (body !== undefined && body.includes(term.value) !== term.excluded))
     if (!matches) continue
     const term = group.find(({ value, field, excluded }) =>
       !excluded && field !== 'path' && (field === 'content' || name.includes(value) || body?.includes(value)))
@@ -99,7 +102,12 @@ export async function searchText(
   if (query.trim().length < MIN_TEXT) return []
   const groups = parseQuery(query).filter((group) => group.some((term) => term.field === 'any' || term.field === 'content'))
   if (!groups.length) return []
-  const notes = notesIn(tree).filter((n) => !skip.has(n.path))
+  const notes = notesIn(tree).filter((note) => {
+    if (skip.has(note.path)) return false
+    const name = note.name.toLowerCase()
+    const path = note.path.toLowerCase()
+    return groups.some((group) => group.every((term) => matchesMetadata(term, name, path) !== false))
+  })
   const hits: Hit[] = []
   for (let i = 0; i < notes.length && hits.length < LIMIT && live(); i += BATCH) {
     const batch = notes.slice(i, i + BATCH)
@@ -114,7 +122,8 @@ export async function searchText(
 }
 
 async function textOf(vault: Vault, note: TreeNode): Promise<string | null> {
-  const known = cache.get(note.path)
+  const entries = cache
+  const known = entries.get(note.path)
   if (known?.mtime === note.mtime) return known.text
   // A note that will not read — deleted under us, permission withdrawn — is simply
   // not a match; one unreadable file must not sink the whole search.
@@ -122,7 +131,7 @@ async function textOf(vault: Vault, note: TreeNode): Promise<string | null> {
     (r) => r.text,
     () => null,
   )
-  if (text !== null) cache.set(note.path, { mtime: note.mtime, text })
+  if (text !== null) entries.set(note.path, { mtime: note.mtime, text })
   return text
 }
 

@@ -29,6 +29,8 @@ Pinned, Recent, and Notes can be collapsed independently. Settings records appli
 
 Search supports AND, OR, quoted phrases, exclusions, and file:, path:, and content: filters. Terms separated by spaces are joined with AND.
 
+File and path filters eliminate impossible matches before opening note bodies.
+
 # Tasks
 
 - [x] SIDE-001 Pinned notes in the sidebar !high
@@ -89,3 +91,5 @@ Search supports AND, OR, quoted phrases, exclusions, and file:, path:, and conte
 - [x] SIDE-005 Collapse sidebar sections and configure application shortcuts
 
 - [x] SIDE-006 Search with phrases, filters, exclusions, and alternatives
+
+- [x] SIDE-007 Skip body reads ruled out by filename and path filters

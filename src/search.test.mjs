@@ -139,4 +139,22 @@ assert.deepEqual(
 assert.deepEqual(searchNames(tree, 'path:Recipes -file:Bread').map((hit) => hit.path), ['Recipes/Soup.md'])
 assert.deepEqual(searchNames(tree, 'file:"meeting notes"').map((hit) => hit.path), ['Meeting notes.md'])
 
-console.log('search ok')
+forgetSearchCache()
+const largeVault = [
+  dir('Archive', Array.from({ length: 990 }, (_, i) => file('Archive/Note ' + i + '.md'))),
+  dir('Research', Array.from({ length: 10 }, (_, i) => file('Research/Note ' + i + '.md'))),
+]
+let coldReads = 0
+const cold = { read: async () => {
+  coldReads++
+  return { text: 'Nothing matching here', mtime: 1 }
+} }
+await searchText(cold, largeVault, 'path:Research content:needle', new Set(), live)
+assert.equal(coldReads, 10, 'path filters eliminate unrelated file reads before opening notes')
+assert.deepEqual(
+  (await searchText(vault, tree, 'file:Bread content:salt OR path:Recipes -file:Bread content:stock', new Set(), live)).map((hit) => hit.path),
+  ['Recipes/Bread.md', 'Recipes/Soup.md'],
+  'each alternative retains its own metadata constraints',
+)
+
+console.log('search ok (filtered cold search reads 10 of 1,000 notes)')

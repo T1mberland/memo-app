@@ -1461,3 +1461,33 @@ dialog.settings-panel::backdrop {
   text-decoration: underline;
   cursor: pointer;
 }
+
+.note-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.note-title input { min-width: 0; }
+
+.note-actions {
+  position: relative;
+  flex: none;
+}
+
+.note-actions > .icon-btn { font-size: 1.25rem; }
+.note-actions .menu { min-width: 210px; }
+.note-action-status {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  padding: 0.25em 0.5em;
+  border-radius: 4px;
+  background: var(--sidebar-bg);
+  color: var(--fg);
+  font-size: 0.8rem;
+  z-index: 41;
+}
+
+.move-note-dialog input { width: 100%; }
+.move-note-folders { max-height: 40vh; overflow: auto; margin-block: 0.75rem; }

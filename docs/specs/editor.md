@@ -55,6 +55,8 @@ padding around TeX commands such as \mathbb Q.
 
 Table previews render LaTeX formulas in header and body cells.
 
+The note title menu offers pinning, renaming, moving, path and wikilink copying, and closing the current tab.
+
 # Tasks
 
 - [x] EDIT-005 Exit a fenced code block with Enter on a blank tail line
@@ -90,3 +92,5 @@ Table previews render LaTeX formulas in header and body cells.
 - [x] EDIT-018 Open web links and render ungrouped LaTeX arguments
 
 - [x] EDIT-019 Render math in Markdown table cells
+
+- [x] EDIT-020 Add a note actions menu

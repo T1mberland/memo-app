@@ -1,3 +1,4 @@
+import { NoteActions } from './NoteActions'
 import { useRef, useState } from 'react'
 import { tell } from './dialog'
 import { useStore } from './store'
@@ -7,6 +8,7 @@ import { editorView } from './viewRef'
 export function NoteTitle({ path }: { path: string }) {
   const title = baseOf(path).replace(/\.md$/i, '')
   const [value, setValue] = useState(title)
+  const input = useRef<HTMLInputElement>(null)
   const cancelled = useRef(false)
 
   async function rename(next: string) {
@@ -31,6 +33,7 @@ export function NoteTitle({ path }: { path: string }) {
   return (
     <div className="note-title">
       <input
+        ref={input}
         aria-label="Note title"
         title="Rename note"
         value={value}
@@ -53,6 +56,10 @@ export function NoteTitle({ path }: { path: string }) {
           cancelled.current = false
         }}
       />
+      <NoteActions path={path} rename={() => {
+        input.current?.focus()
+        input.current?.select()
+      }} />
     </div>
   )
 }

@@ -224,6 +224,7 @@ interface Store {
   saveNow: (autoTitle?: boolean) => Promise<void>
   createFile: (dirPath?: string) => Promise<void>
   deleteFile: (path: string) => Promise<void>
+  moveEntryToFolder: (path: string, folder: string) => Promise<string>
   renameEntry: (path: string, newName: string, kind: 'file' | 'dir') => Promise<void>
   createDir: (dirPath?: string) => Promise<void>
   deleteDir: (path: string) => Promise<void>
@@ -675,6 +676,22 @@ export const useStore = create<Store>()((set, get) => {
 
     endDrag: () => set({ drag: null, dropAt: null }),
 
+    moveEntryToFolder: async (path, folder) => {
+      const { vault, activePath, docVersion } = get()
+      if (!vault || dirOf(path) === folder) return path
+      if (activePath === path || activePath?.startsWith(`${path}/`)) {
+        await get().saveNow(false)
+        if (get().vault !== vault) return path
+        if (get().dirty) throw new Error('Resolve unsaved changes before moving this note.')
+        if (activePath === path && get().docVersion === docVersion) path = get().activePath ?? path
+      }
+      const moved = await moveVia(vault, path, join(folder, baseOf(path)))
+      repath(path, moved)
+      if (folder && get().collapsedDirs.has(folder)) get().toggleDir(folder)
+      await get().refreshTree()
+      return moved
+    },
+
     applyDrop: async (path, at) => {
       const { vault, sort } = get()
       if (!vault || !dropAllowed(path, at)) return
@@ -685,20 +702,12 @@ export const useStore = create<Store>()((set, get) => {
       }
       let moved = path
       if (dirOf(path) !== at.dir) {
-        if (get().activePath === path || get().activePath?.startsWith(`${path}/`)) {
-          await get().saveNow()
-          if (get().dirty) return
-        }
         try {
-          moved = await moveVia(vault, path, join(at.dir, baseOf(path)))
-        } catch (err: unknown) {
-          void tell(err)
+          moved = await get().moveEntryToFolder(path, at.dir)
+        } catch (error) {
+          void tell(error)
           return
         }
-        repath(path, moved)
-        // dropping into a collapsed folder would read as the note having vanished
-        if (at.dir && get().collapsedDirs.has(at.dir)) get().toggleDir(at.dir)
-        await get().refreshTree()
       }
       if (sort !== 'manual') return
       const shown = sortTree(childrenOf(get().tree, at.dir), 'manual', get().manualOrder, at.dir)

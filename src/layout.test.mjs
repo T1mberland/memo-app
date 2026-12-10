@@ -1044,6 +1044,31 @@ try {
   await mathTable.waitFor({ state: 'detached' })
   assert.match(await lo.locator('.cm-content').textContent(), /\| --- \| ---: \|/)
 
+  const more = lo.getByRole('button', { name: 'More note actions' })
+  await more.click()
+  await lo.getByRole('menuitem', { name: 'Pin to sidebar' }).click()
+  await waitFor(async () => JSON.parse(await readSetting(lo, 'mdd:pinned') ?? '[]'),
+    (pins) => pins.includes('Render.md'), 'note menu pins the current file')
+  await more.click()
+  await lo.getByRole('menuitem', { name: 'Copy vault-relative path' }).click()
+  await waitFor(() => lo.evaluate(() => navigator.clipboard.readText()),
+    (text) => text === 'Render.md', 'note menu copies its path')
+  await more.click()
+  await lo.getByRole('menuitem', { name: 'Move to folder…' }).click()
+  const moveNote = lo.getByRole('dialog', { name: 'Move note' })
+  await moveNote.getByRole('textbox', { name: 'Filter folders' }).fill('Research/Notes')
+  await moveNote.getByRole('button', { name: 'Research/Notes', exact: true }).click()
+  await moveNote.waitFor({ state: 'detached' })
+  await waitFor(() => exists(lo, 'Research', 'Notes', 'Render.md'), Boolean, 'note menu moves the current file')
+  assert.equal(await exists(lo, 'Render.md'), false)
+  await waitFor(async () => JSON.parse(await readSetting(lo, 'mdd:pinned') ?? '[]'),
+    (pins) => pins.includes('Research/Notes/Render.md') && !pins.includes('Render.md'),
+    'pin follows the note after moving')
+  await more.click()
+  await lo.getByRole('menuitem', { name: 'Copy wikilink' }).click()
+  await waitFor(() => lo.evaluate(() => navigator.clipboard.readText()),
+    (text) => text === '[[Research/Notes/Render]]', 'note menu copies a wikilink for the new path')
+
   if (process.env.SHOTS) {
     const shot = (page, name) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
     // the phone rename test leaves the drawer open

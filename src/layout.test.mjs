@@ -1092,6 +1092,20 @@ try {
     (value) => value === 'page', 'pinned tab restores even when ordinary tabs are disabled')
   assert.equal(await lo.locator('.note-tab').count(), 1)
 
+  await lo.locator('.tree [data-path="Research title.md"]').first().click()
+  await waitFor(() => tabsFor('Research title.md').getAttribute('aria-current'),
+    (value) => value === 'page', 'opens another note before using the tab context menu')
+  await tabsFor(pinnedPath).click({ button: 'right' })
+  await lo.getByRole('menuitem', { name: 'Unpin tab', exact: true }).waitFor()
+  await lo.getByRole('menuitem', { name: 'Copy vault-relative path' }).click()
+  await waitFor(() => lo.evaluate(() => navigator.clipboard.readText()),
+    (text) => text === pinnedPath, 'right-click menu targets the inactive tab')
+  assert.equal(await tabsFor('Research title.md').getAttribute('aria-current'), 'page')
+  await tabsFor(pinnedPath).click({ button: 'right' })
+  await lo.getByRole('menuitem', { name: 'Rename note' }).click()
+  await waitFor(() => lo.getByRole('textbox', { name: 'Note title' }).evaluate((input) =>
+    input === document.activeElement && input.value === 'Render'), Boolean, 'rename focuses the target tab title')
+
   if (process.env.SHOTS) {
     const shot = (page, name) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
     // the phone rename test leaves the drawer open

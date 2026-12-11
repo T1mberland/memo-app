@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { tell } from './dialog'
 import { useStore } from './store'
@@ -48,24 +48,47 @@ function MoveNote({ path, close }: { path: string; close: () => void }) {
   )
 }
 
-export function NoteActions({ path, rename }: { path: string; rename: () => void }) {
+export interface TabMenuPosition {
+  x: number
+  y: number
+  origin: HTMLElement
+}
+
+export function NoteActions({ path, rename, context, dismiss }: {
+  path: string
+  rename: () => void
+  context?: TabMenuPosition
+  dismiss?: () => void
+}) {
   const tabPinned = useStore((state) => state.pinnedTabs.includes(path))
   const pinned = useStore((state) => state.pinned.includes(path))
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(Boolean(context))
   const [moving, setMoving] = useState(false)
   const [copied, setCopied] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const box = useRef<HTMLDivElement>(null)
 
+  useLayoutEffect(() => {
+    if (!context || !open) return
+    const menu = box.current?.querySelector<HTMLElement>('.menu')
+    if (!menu) return
+    const { offsetWidth: width, offsetHeight: height } = menu
+    menu.style.left = Math.max(4, Math.min(context.x, innerWidth - width - 4)) + 'px'
+    menu.style.top = Math.max(4, Math.min(context.y, innerHeight - height - 4)) + 'px'
+  }, [context, open])
+
   useEffect(() => {
     if (!open) return
     box.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
     const outside = (event: PointerEvent) => {
-      if (!box.current?.contains(event.target as Node)) setOpen(false)
+      if (!box.current?.contains(event.target as Node)) {
+        setOpen(false)
+        dismiss?.()
+      }
     }
     window.addEventListener('pointerdown', outside, true)
     return () => window.removeEventListener('pointerdown', outside, true)
-  }, [open])
+  }, [open, dismiss])
 
   useEffect(() => {
     if (!copied) return
@@ -73,18 +96,20 @@ export function NoteActions({ path, rename }: { path: string; rename: () => void
     return () => clearTimeout(timer)
   }, [copied])
 
-  function action(callback: () => void) {
+  function action(callback: () => void, keepMounted = false) {
     setOpen(false)
-    trigger.current?.focus()
+    const origin = context?.origin ?? trigger.current
+    origin?.focus()
     callback()
+    if (!keepMounted) dismiss?.()
   }
 
   const copy = (text: string) => {
-    void navigator.clipboard.writeText(text).then(() => setCopied(true)).catch(tell)
+    void navigator.clipboard.writeText(text).then(() => { if (!context) setCopied(true) }).catch(tell)
   }
 
-  return (
-    <div className="note-actions" ref={box} onKeyDown={(event) => {
+  const actions = (
+    <div className={context ? "note-actions tab-context-actions" : "note-actions"} ref={box} onKeyDown={(event) => {
       if (!open) return
       const items = [...(box.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])]
       if (event.key === 'Escape') {
@@ -96,8 +121,8 @@ export function NoteActions({ path, rename }: { path: string; rename: () => void
         items[(index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus()
       }
     }}>
-      <button type="button" ref={trigger} className="icon-btn" title="More note actions" aria-label="More note actions"
-        aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>⋯</button>
+      {!context && <button type="button" ref={trigger} className="icon-btn" title="More note actions" aria-label="More note actions"
+        aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>⋯</button>}
       {open && <div className="menu" role="menu" aria-label="Note actions">
         <button className="menu-item" role="menuitem" onClick={() => action(() => useStore.getState().togglePin(path))}>
           {pinned ? 'Unpin from sidebar' : 'Pin to sidebar'}
@@ -106,13 +131,19 @@ export function NoteActions({ path, rename }: { path: string; rename: () => void
           {tabPinned ? 'Unpin tab' : 'Pin tab'}
         </button>
         <button className="menu-item" role="menuitem" onClick={() => action(rename)}>Rename note</button>
-        <button className="menu-item" role="menuitem" onClick={() => action(() => setMoving(true))}>Move to folder…</button>
+        <button className="menu-item" role="menuitem" onClick={() => action(() => setMoving(true), true)}>Move to folder…</button>
         <button className="menu-item" role="menuitem" onClick={() => action(() => copy(path))}>Copy vault-relative path</button>
         <button className="menu-item" role="menuitem" onClick={() => action(() => copy('[[' + path.replace(/\.md$/i, '') + ']]'))}>Copy wikilink</button>
         <button className="menu-item" role="menuitem" onClick={() => action(() => void useStore.getState().closeTab(path).catch(tell))}>Close tab</button>
       </div>}
       {copied && <span className="note-action-status" role="status">Copied</span>}
-      {moving && <MoveNote path={path} close={() => { setMoving(false); trigger.current?.focus() }} />}
+      {moving && <MoveNote path={path} close={() => {
+        setMoving(false)
+        const origin = context?.origin ?? trigger.current
+        origin?.focus()
+        dismiss?.()
+      }} />}
     </div>
   )
+  return context ? createPortal(actions, document.body) : actions
 }

@@ -1498,3 +1498,11 @@ dialog.settings-panel::backdrop {
   margin-inline-end: 0.35em;
   color: var(--accent);
 }
+
+.tab-context-actions .menu {
+  position: fixed;
+  inset: auto;
+  z-index: 90;
+  max-height: calc(100dvh - 8px);
+  overflow: auto;
+}

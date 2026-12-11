@@ -56,7 +56,7 @@ padding around TeX commands such as \mathbb Q.
 
 Table previews render LaTeX formulas in header and body cells.
 
-The note title menu offers pinning, renaming, moving, path and wikilink copying, and closing the current tab.
+Right-click a tab to open the same menu for that note. The note title menu offers pinning, renaming, moving, path and wikilink copying, and closing the current tab.
 
 # Tasks
 
@@ -97,3 +97,5 @@ The note title menu offers pinning, renaming, moving, path and wikilink copying,
 - [x] EDIT-020 Add a note actions menu
 
 - [x] EDIT-021 Restore pinned and optionally other tabs
+
+- [x] EDIT-022 Open note actions from a tab context menu

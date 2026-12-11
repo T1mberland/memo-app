@@ -56,7 +56,7 @@ a production build, run npm run build and serve dist/ over HTTPS or localhost.
 - Right-click sidebar files and folders to rename, move, or copy their paths. Folder menus also let you create notes and subfolders directly inside.
 - Drag tabs to reorder them, move them between tab bars, or drop them at an editor edge to split left, right, above, or below. Click another group to switch editing to it.
 - The calendar button opens today’s Daily Note at `Daily/YYYY-MM-DD.md` by default. Set the folder or assign a shortcut in Settings.
-- The title bar toggles the outline. The vault remembers its visibility, tab order, and splits.
+- Hide the outline from its own header and reopen it from the note title bar. The vault remembers its visibility, tab order, and splits.
 
 ## Workspace preferences
 

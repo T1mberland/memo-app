@@ -16,7 +16,7 @@ cursor leaves that line — it never overwrites a chosen name or an existing fil
 
 Autosave fires on idle and on ⌘S. Edits made outside the app (Obsidian,
 Syncthing, git) are picked up when the window regains focus. An outline panel
-updates as headings change, tracks scroll position, and jumps on click. The title bar toggles the outline on desktop, and the vault remembers its visibility. Settings can assign an outline shortcut. Dark mode, word count, adjustable tab size, Vesper theme.
+updates as headings change, tracks scroll position, and jumps on click. On desktop, the outline header hides the panel, and the note title bar opens it again. The vault remembers its visibility. Settings can assign an outline shortcut. Dark mode, word count, adjustable tab size, Vesper theme.
 
 Vaults can opt into a custom theme from `.memo/theme.css` in Settings. The stylesheet is read asynchronously on vault open and refreshed when the window regains focus. Turning it off or switching vaults removes the styles.
 

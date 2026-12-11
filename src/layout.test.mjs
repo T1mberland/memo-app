@@ -1175,13 +1175,13 @@ try {
   await waitFor(themeValue, (value) => value === '', 'disabling vault CSS removes it')
   await lo.keyboard.press('Escape')
 
-  await lo.getByRole('button', { name: 'Hide outline' }).click()
+  await lo.locator('.outline-header').getByRole('button', { name: 'Hide outline' }).click()
   await lo.locator('.outline').waitFor({ state: 'detached' })
   await waitFor(() => readSetting(lo, 'memo:outline-open'), (value) => value === 'false',
     'outline visibility is saved')
-  await lo.getByRole('button', { name: 'Show outline' }).click()
+  await lo.locator('.note-title').getByRole('button', { name: 'Show outline' }).click()
   await lo.locator('.outline').waitFor()
-  await lo.getByRole('button', { name: 'Hide outline' }).click()
+  await lo.locator('.outline-header').getByRole('button', { name: 'Hide outline' }).click()
 
   await lo.click('.sidebar-header [title="Settings"]')
   await lo.getByRole('checkbox', { name: 'Restore unpinned tabs' }).check()
@@ -1238,7 +1238,7 @@ try {
   await lo.reload()
   await lo.locator('.editor-split.horizontal .editor-split.vertical').waitFor()
   await pane(researchPath).locator('.cm-content').waitFor()
-  await lo.getByRole('button', { name: 'Show outline' }).waitFor()
+  await lo.locator('.note-title').getByRole('button', { name: 'Show outline' }).waitFor()
   assert.equal(await lo.locator('.outline').count(), 0, 'outline stays hidden after reload')
   await tab(dailyPath).getByRole('button', { name: 'Close ' + dailyPath }).click()
   await lo.locator('.editor-split.vertical').waitFor({ state: 'detached' })

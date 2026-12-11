@@ -889,6 +889,15 @@ button {
   user-select: none;
 }
 
+.outline-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 0;
+}
+
+.outline-header .section-label { padding: 0 10px; }
+
 .outline-scroll {
   flex: 1;
   min-height: 0;

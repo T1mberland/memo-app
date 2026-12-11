@@ -59,8 +59,8 @@ export function NoteTitle({ path, showOutlineToggle }: { path: string; showOutli
           cancelled.current = false
         }}
       />
-      {showOutlineToggle && <button type="button" className="icon-btn" title={outlineOpen ? 'Hide outline' : 'Show outline'}
-        aria-label={outlineOpen ? 'Hide outline' : 'Show outline'} aria-expanded={outlineOpen} onClick={toggleOutline}>
+      {showOutlineToggle && !outlineOpen && <button type="button" className="icon-btn" title="Show outline"
+        aria-label="Show outline" aria-expanded={false} onClick={toggleOutline}>
         <SidebarRight size={17} />
       </button>}
       <NoteActions path={path} rename={() => {

@@ -817,6 +817,11 @@ try {
     'Vim clipboard register pastes externally copied text',
   )
   await lo.keyboard.press('u')
+  await waitFor(
+    () => lo.locator('.cm-content').textContent(),
+    (text) => text?.endsWith('body Vim'),
+    'undo leaves earlier edits intact',
+  )
   await lo.keyboard.type(':w')
   await lo.keyboard.press('Enter')
   await waitFor(
@@ -824,6 +829,30 @@ try {
     (text) => text === '# Local note\nbody Vim',
     'undo restores the original note after clipboard paste',
   )
+  await lo.evaluate(() => navigator.clipboard.writeText('Windows clipboard\r\n'))
+  await lo.keyboard.type('"+2P')
+  await waitFor(
+    () => lo.locator('.cm-content').textContent(),
+    (text) => text?.includes('Windows clipboardWindows clipboardbody Vim'),
+    'Vim clipboard paste handles CRLF, linewise put before, and counts',
+  )
+  await lo.keyboard.press('u')
+  await lo.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'readText', {
+      configurable: true,
+      value: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')),
+    })
+  })
+  await lo.keyboard.type('"+p')
+  await waitFor(() => dialogText(lo), (text) => text?.includes('Clipboard read blocked'),
+    'Vim reports blocked clipboard access')
+  await answerDialog(lo)
+  await lo.evaluate(() => Reflect.deleteProperty(navigator.clipboard, 'readText'))
+  await lo.locator('.cm-content').focus()
+  await lo.keyboard.press('p')
+  await waitFor(() => lo.locator('.cm-content').textContent(),
+    (text) => text?.includes('body Vimbody Vim'), 'plain p still uses the Vim register')
+  await lo.keyboard.press('u')
   await lo.click('.sidebar-header [title="Settings"]')
   assert.match(await lo.getByLabel('Vim key mappings').inputValue(), /nnoremap h/)
   await lo.getByRole('checkbox', { name: 'Vim mode' }).uncheck()

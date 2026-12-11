@@ -1,8 +1,10 @@
 import { Vim, vim } from '@replit/codemirror-vim'
+import { isolateHistory } from '@codemirror/commands'
 import { drawSelection } from '@codemirror/view'
 import { parseVimMappings } from './vimMappings'
 import { useStore } from './store'
 import { tell } from './dialog'
+import { editorView } from './viewRef'
 
 let installed: ReturnType<typeof parseVimMappings> = []
 
@@ -32,6 +34,50 @@ registers.pushText = (register, operator, text, linewise, blockwise) => {
   void clipboard.writeText(clipboardText).catch(() => {
     void tell('Clipboard write blocked. The text is still in the Vim register.')
   })
+}
+
+type VimAction = Parameters<typeof Vim.defineAction>[1]
+type Register = ReturnType<typeof registers.getRegister>
+
+// Vim calls actions as methods of its action table. Delegate to the existing
+// paste logic so counts, Visual selections, indentation, and undo still work.
+Vim.defineAction('memoPaste', function (this: {
+  paste: VimAction
+  continuePaste: (...args: [...Parameters<VimAction>, string, Register]) => void
+}, cm, args, state) {
+  if (args.registerName !== '+') return this.paste(cm, args, state)
+
+  const view = editorView
+  if (!view) return
+  const snapshot = view.state
+  const { insertMode, visualMode, visualLine, visualBlock } = state
+  const clipboard = navigator.clipboard
+  if (!clipboard?.readText) {
+    void tell('Clipboard unavailable. In Insert mode, use your browser’s Paste command.')
+    return
+  }
+  void clipboard.readText().then((value) => {
+    if (editorView !== view || view.state !== snapshot || cm.state.vim !== state ||
+        state.insertMode !== insertMode || state.visualMode !== visualMode ||
+        state.visualLine !== visualLine || state.visualBlock !== visualBlock) return
+    const text = value.replace(/\r\n?/g, '\n')
+    if (!text) return
+    const register = registers.getRegister('+')
+    register.setText(text, text.endsWith('\n'), false)
+    view.dispatch({ annotations: isolateHistory.of('before') })
+    cm.operation(() => this.continuePaste(cm, args, state, text, register))
+    view.dispatch({ annotations: isolateHistory.of('after') })
+  }).catch(() => {
+    if (editorView === view) {
+      void tell('Clipboard read blocked. Allow clipboard access for Memo, or paste using your browser’s Paste command in Insert mode.')
+    }
+  })
+})
+
+for (const [key, after, matchIndent] of [
+  ['p', true, false], ['P', false, false], [']p', true, true], ['[p', false, true],
+] as const) {
+  Vim.mapCommand(key, 'action', 'memoPaste', { after, matchIndent, isEdit: true }, { isEdit: true })
 }
 
 Vim.defineEx('write', 'w', () => { void useStore.getState().saveNow() })

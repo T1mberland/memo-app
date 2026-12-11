@@ -57,7 +57,7 @@ Vite が表示する localhost のアドレスを開き、**Open folder** を選
 
 ## Vim モード
 
-Settings で **Vim mode** を有効にします。Insert モードで `jk` を押すと Normal モードに戻ります。`yy` や Visual モードの `y` は OS のクリップボードにもコピーします。OS のクリップボードから貼り付けるには `"+p`、Vim 内のレジスタから貼り付けるには `p` を使います。`:w` で、競合を確認してから保存できます。
+Settings で **Vim mode** を有効にします。Insert モードで `jk` を押すと Normal モードに戻ります。`yy` や Visual モードの `y` は OS のクリップボードにもコピーします。OS のクリップボードから貼り付けるには `"+p` または `"+P`、Vim 内のレジスタから貼り付けるには `p` を使います。ブラウザが読み取りをブロックした場合は、Memo のクリップボードアクセスを許可するか、Insert モードでブラウザの貼り付け操作を使います。`:w` で、競合を確認してから保存できます。
 
 **Vim key mappings** には１行に１つずつ設定を書けます。Normal、Insert、Visual モードにそれぞれ `nnoremap`、`inoremap`、`vnoremap` を使えます。再帰マッピングの `nmap`、`imap`、`vmap` にも対応しています。
 

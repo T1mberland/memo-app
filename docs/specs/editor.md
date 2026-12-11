@@ -29,7 +29,7 @@ Vim mode can be enabled in Settings. It adds a mode and Ex command panel,
 uses the usual guarded save for :w, and starts with jk mapped to Escape in
 Insert mode. Settings accepts mode-specific key mappings and saves them in
 the vault settings file. A plain yank also writes to the system clipboard. Use
-"+p to paste from the system clipboard and p to paste from the Vim register.
+`"+p` or `"+P` to paste from the system clipboard and `p` to paste from the Vim register. A trailing newline makes clipboard text linewise. If the browser denies clipboard access, Memo explains how to allow it or paste in Insert mode.
 
 Notes open in tabs. Pinned tabs always restore when the vault reopens. The
 **Restore unpinned tabs** setting controls restoration of the remaining tabs. Opening the same path selects its existing tab.
@@ -112,3 +112,5 @@ Right-click a tab to open the same menu for that note. The note title menu offer
 
 - [x] EDIT-024 Reorder and split editor tabs by dragging
 - [x] EDIT-025 Toggle the outline
+
+- [x] EDIT-026 Handle system clipboard paste with Vim

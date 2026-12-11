@@ -1,3 +1,4 @@
+import { useVaultTheme } from './vaultTheme'
 import { hasUnsavedSettings } from './vaultSettings'
 import { keyChord, shortcut } from './preferences'
 import { tell, useDialog } from './dialog'
@@ -27,6 +28,8 @@ export default function App() {
   const settingsOpen = useStore((s) => s.settingsOpen)
   const theme = useStore((s) => s.theme)
   const narrow = useNarrow()
+  const customCss = useStore((s) => s.customCss)
+  useVaultTheme(vault, customCss)
 
   // The drawer slides out; the desktop column does not linger at all, because it
   // is toggled with ⌘\ and the editor beside it must reclaim the width at once.

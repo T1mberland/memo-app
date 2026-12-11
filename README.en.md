@@ -52,6 +52,8 @@ a production build, run npm run build and serve dist/ over HTTPS or localhost.
   An Untitled note takes its name from its first H1 once the heading is written.
 - Press Enter on a blank line at the end of a fenced code block to leave it.
   Settings include themes and tab width.
+- To customize the theme, create `.memo/theme.css` in the vault and turn on **Load .memo/theme.css** in Settings. Refocus the app to pick up changes.
+- Right-click sidebar files and folders to rename, move, or copy their paths. Folder menus also let you create notes and subfolders directly inside.
 
 ## Workspace preferences
 

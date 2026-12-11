@@ -24,6 +24,8 @@ export function Settings() {
   const vimMappings = useStore((s) => s.vimMappings)
   const [mappings, setMappings] = useState(vimMappings)
   const [mappingError, setMappingError] = useState('')
+  const customCss = useStore((s) => s.customCss)
+  const setCustomCss = useStore((s) => s.setCustomCss)
   const theme = useStore((s) => s.theme)
   const setTheme = useStore((s) => s.setTheme)
 
@@ -103,6 +105,11 @@ export function Settings() {
             ))}
           </div>
         </div>
+
+        <label className="settings-row">
+          <span className="settings-label">Load .memo/theme.css</span>
+          <input type="checkbox" checked={customCss} onChange={(event) => setCustomCss(event.target.checked)} />
+        </label>
 
         <div className="settings-row">
           <span className="settings-label">Theme</span>

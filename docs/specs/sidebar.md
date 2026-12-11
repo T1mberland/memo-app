@@ -27,6 +27,8 @@ drag is live or the row is renaming. On touch it stays visible.
 
 Pinned, Recent, and Notes can be collapsed independently. Settings records application shortcuts for new note, search, sidebar toggle, and closing a tab.
 
+Right-click a file (including Pinned, Recent and search results) for note actions. Right-click a folder to create a note or subfolder there, rename or move it, copy its path, or delete it once empty.
+
 Search supports AND, OR, quoted phrases, exclusions, and file:, path:, and content: filters. Terms separated by spaces are joined with AND.
 
 File and path filters eliminate impossible matches before opening note bodies.
@@ -93,3 +95,5 @@ File and path filters eliminate impossible matches before opening note bodies.
 - [x] SIDE-006 Search with phrases, filters, exclusions, and alternatives
 
 - [x] SIDE-007 Skip body reads ruled out by filename and path filters
+
+- [x] SIDE-008 Show file and folder context menus

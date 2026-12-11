@@ -1106,6 +1106,46 @@ try {
   await waitFor(() => lo.getByRole('textbox', { name: 'Note title' }).evaluate((input) =>
     input === document.activeElement && input.value === 'Render'), Boolean, 'rename focuses the target tab title')
 
+  await lo.keyboard.press('Escape')
+  const explorerNote = lo.locator('.tree [data-path="Research title.md"]').first()
+  await explorerNote.click({ button: 'right' })
+  await lo.getByRole('menuitem', { name: 'Copy wikilink' }).click()
+  await waitFor(() => lo.evaluate(() => navigator.clipboard.readText()),
+    (text) => text === '[[Research title]]', 'explorer menu copies the clicked note link')
+  assert.equal(await tabsFor(pinnedPath).getAttribute('aria-current'), 'page')
+
+  const explorerFolder = (path) => lo.locator('.tree [data-kind="dir"][data-path="' + path + '"]')
+  await explorerFolder('Research').click({ button: 'right' })
+  await lo.getByRole('menuitem', { name: 'Move to folder…' }).click()
+  const moveFolder = lo.getByRole('dialog', { name: 'Move folder' })
+  await moveFolder.waitFor()
+  assert.equal(await moveFolder.getByRole('button', { name: /^Research/ }).count(), 0)
+  await moveFolder.getByRole('button', { name: 'Cancel' }).click()
+  await explorerFolder('Research').click({ button: 'right' })
+  await lo.getByRole('menuitem', { name: 'Rename folder' }).click()
+  const folderName = explorerFolder('Research').locator('.rename-input')
+  await folderName.fill('Math')
+  await folderName.press('Enter')
+  await waitFor(() => exists(lo, 'Math', 'Notes', 'Render.md'), Boolean,
+    'explorer renames a folder with an open note')
+
+  await disk(lo, 'write', '.memo/theme.css', ':root { --test-vault-theme: applied; }')
+  const themeValue = () => lo.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--test-vault-theme').trim())
+  assert.equal(await themeValue(), '')
+  await lo.click('.sidebar-header [title="Settings"]')
+  const customTheme = lo.getByRole('checkbox', { name: 'Load .memo/theme.css' })
+  await customTheme.check()
+  await waitFor(themeValue, (value) => value === 'applied', 'vault CSS is applied when enabled')
+  await waitFor(() => readSetting(lo, 'memo:custom-css'), (value) => value === 'true',
+    'vault CSS toggle is persisted')
+  await disk(lo, 'write', '.memo/theme.css', ':root { --test-vault-theme: revised; }')
+  await lo.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await waitFor(themeValue, (value) => value === 'revised', 'vault CSS refreshes on focus')
+  await customTheme.uncheck()
+  await waitFor(themeValue, (value) => value === '', 'disabling vault CSS removes it')
+  await lo.keyboard.press('Escape')
+
   if (process.env.SHOTS) {
     const shot = (page, name) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
     // the phone rename test leaves the drawer open

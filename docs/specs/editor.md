@@ -19,6 +19,8 @@ Syncthing, git) are picked up when the window regains focus. An outline panel
 updates as headings change, tracks scroll position, and jumps on click. Dark mode, word count, adjustable tab
 size, Vesper theme.
 
+Vaults can opt into a custom theme from `.memo/theme.css` in Settings. The stylesheet is read asynchronously on vault open and refreshed when the window regains focus. Turning it off or switching vaults removes the styles.
+
 KaTeX renders inline math with dollar or parenthesis delimiters and display math
 with double-dollar or bracket delimiters. Code stays literal, the cursor reveals
 math source, and the renderer loads on the first formula. Copy AI context
@@ -99,3 +101,5 @@ Right-click a tab to open the same menu for that note. The note title menu offer
 - [x] EDIT-021 Restore pinned and optionally other tabs
 
 - [x] EDIT-022 Open note actions from a tab context menu
+
+- [x] EDIT-023 Load an optional vault stylesheet

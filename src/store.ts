@@ -25,6 +25,7 @@ import { isNarrow } from './layout'
 const PINNED_TABS = 'memo:pinned-tabs'
 const OPEN_TABS = 'memo:open-tabs'
 const RESTORE_TABS = 'memo:restore-tabs'
+const CUSTOM_CSS = 'memo:custom-css'
 const LAST_FILE = 'mdd:last-file'
 const VAULT_MODE = 'mdd:vault-mode' // 'local' or 'none'
 const SIDEBAR_OPEN = 'mdd:sidebar-open'
@@ -155,6 +156,7 @@ function storedPreferences() {
     // A hand-edited settings file can contain unsupported Vim mappings.
   }
   return {
+    customCss: vaultSettings.getItem(CUSTOM_CSS) === 'true',
     restoreTabs: vaultSettings.getItem(RESTORE_TABS) !== 'false',
     recents: storedStrings(RECENTS),
     sidebarOpen: vaultSettings.getItem(SIDEBAR_OPEN) !== '0',
@@ -187,6 +189,8 @@ interface Store {
   activePath: string | null
   tabs: string[]
   pinnedTabs: string[]
+  customCss: boolean
+  setCustomCss: (enabled: boolean) => void
   restoreTabs: boolean
   setRestoreTabs: (enabled: boolean) => void
   toggleTabPin: (path: string) => void
@@ -710,6 +714,7 @@ export const useStore = create<Store>()((set, get) => {
     moveEntryToFolder: async (path, folder) => {
       const { vault, activePath, docVersion } = get()
       if (!vault || dirOf(path) === folder) return path
+      if (folder === path || folder.startsWith(path + '/')) throw new Error('Cannot move a folder into itself.')
       if (activePath === path || activePath?.startsWith(`${path}/`)) {
         await get().saveNow(false)
         if (get().vault !== vault) return path
@@ -814,6 +819,11 @@ export const useStore = create<Store>()((set, get) => {
       else collapsed.add(path)
       vaultSettings.setItem(COLLAPSED, JSON.stringify([...collapsed]))
       set({ collapsedDirs: collapsed })
+    },
+
+    setCustomCss: (customCss) => {
+      vaultSettings.setItem(CUSTOM_CSS, String(customCss))
+      set({ customCss })
     },
 
     setRestoreTabs: (restoreTabs) => {

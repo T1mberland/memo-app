@@ -1,5 +1,6 @@
+import { NoteActions, type TabMenuPosition } from './NoteActions'
 import { vaultSettings } from './vaultSettings'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ChevronRight from 'reicon-react/icons/ChevronRight'
 import CloseCircle from 'reicon-react/icons/CloseCircle'
 import FolderAdd from 'reicon-react/icons/FolderAdd'
@@ -44,6 +45,11 @@ export function Sidebar({ closing }: { closing?: boolean }) {
 
   const sorted = useMemo(() => sortTree(tree, sort, manualOrder), [tree, sort, manualOrder])
 
+  const [context, setContext] = useState<(TabMenuPosition & {
+    path: string; name: string; rowId: string; kind: 'file' | 'dir'; sequence: number
+  }) | null>(null)
+  const contextSequence = useRef(0)
+  const dismissContext = useCallback(() => setContext(null), [])
   const [query, setQuery] = useState('')
   const q = query.trim()
   const nameHits = useMemo(() => searchNames(tree, q), [tree, q])
@@ -173,6 +179,19 @@ export function Sidebar({ closing }: { closing?: boolean }) {
         tabIndex={0}
         onFocus={enterTree}
         onKeyDown={onTreeKey}
+        onContextMenu={(event) => {
+          const row = (event.target as Element).closest<HTMLElement>('[data-kind]')
+          const path = row?.dataset.contextPath ?? row?.dataset.path
+          const kind = row?.dataset.kind
+          if (!row || !path || (kind !== 'dir' && kind !== 'file')) return
+          event.preventDefault()
+          const rect = row.getBoundingClientRect()
+          setContext({
+            path, kind, origin: row, name: row.getAttribute('aria-label') ?? path,
+            rowId: row.dataset.rowId ?? path, sequence: ++contextSequence.current,
+            x: event.clientX || rect.left, y: event.clientY || rect.bottom,
+          })
+        }}
         data-droproot
       >
         {q ? (
@@ -181,6 +200,13 @@ export function Sidebar({ closing }: { closing?: boolean }) {
           <Tree sorted={sorted} recentShown={recentShown} pinnedShown={pinnedShown} />
         )}
       </nav>
+      {context && <NoteActions key={context.sequence} path={context.path} explorer={context.kind}
+        context={context} dismiss={dismissContext}
+        rename={() => q
+          ? void askText('Rename note', context.name).then((name) => {
+            if (name && name !== context.name) return useStore.getState().renameEntry(context.path, name, 'file')
+          }).catch(say)
+          : startRename(context.rowId, context.path, context.name, context.kind)} />}
       <div
         className="resizer"
         onPointerDown={(e) => startResize(e, (x) => setSidebarWidth(Math.min(420, Math.max(180, x))))}
@@ -267,8 +293,7 @@ function Results({ hits, query, scanning }: { hits: Hit[]; query: string; scanni
   )
 }
 
-// A result carries no rename or delete: it is a way to reach a note, and the row
-// is already two lines tall. `data-path` is what the tree's arrow keys walk.
+// `data-path` is what the tree's arrow keys walk.
 function HitRow({ hit, len }: { hit: Hit; len: number }) {
   const activePath = useStore((s) => s.activePath)
   const openFile = useStore((s) => s.openFile)
@@ -577,6 +602,8 @@ function FileRow({
         style={{ paddingLeft: `${indent}px` }}
         data-path={recent || pin ? undefined : path}
         data-pin={pin ? path : undefined}
+        data-context-path={path}
+        data-row-id={rowId}
         data-kind="file"
         role="treeitem"
         aria-selected={activePath === path}

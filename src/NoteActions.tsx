@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { tell } from './dialog'
+import { ask, tell } from './dialog'
 import { useStore } from './store'
 import { baseOf, dirOf, type TreeNode } from './vault'
 
@@ -8,18 +8,21 @@ function foldersIn(tree: TreeNode[]): string[] {
   return tree.flatMap((node) => node.kind === 'dir' ? [node.path, ...foldersIn(node.children ?? [])] : [])
 }
 
-function MoveNote({ path, close }: { path: string; close: () => void }) {
+function MoveEntry({ path, folder, close }: { path: string; folder: boolean; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const tree = useStore((state) => state.tree)
   const [query, setQuery] = useState('')
   const [moving, setMoving] = useState(false)
   const [error, setError] = useState('')
-  const folders = ['', ...foldersIn(tree)].filter((folder) =>
-    folder !== dirOf(path) && (folder || 'Vault root').toLowerCase().includes(query.trim().toLowerCase()))
+  const parent = dirOf(path)
+  const filter = query.trim().toLowerCase()
+  const folders = ['', ...foldersIn(tree)].filter((candidate) =>
+    candidate !== parent && (!folder || (candidate !== path && !candidate.startsWith(path + '/'))) &&
+    (candidate || 'Vault root').toLowerCase().includes(filter))
 
   useEffect(() => { dialog.current?.showModal() }, [])
   return createPortal(
-    <dialog className="settings-panel move-note-dialog" ref={dialog} aria-label="Move note" onCancel={(event) => {
+    <dialog className="settings-panel move-note-dialog" ref={dialog} aria-label={folder ? "Move folder" : "Move note"} onCancel={(event) => {
       event.preventDefault()
       if (!moving) close()
     }}>
@@ -54,12 +57,15 @@ export interface TabMenuPosition {
   origin: HTMLElement
 }
 
-export function NoteActions({ path, rename, context, dismiss }: {
+export function NoteActions({ path, rename, context, dismiss, explorer }: {
   path: string
   rename: () => void
   context?: TabMenuPosition
   dismiss?: () => void
+  explorer?: 'file' | 'dir'
 }) {
+  const tabOpen = useStore((state) => state.tabs.includes(path))
+  const folder = explorer === 'dir'
   const tabPinned = useStore((state) => state.pinnedTabs.includes(path))
   const pinned = useStore((state) => state.pinned.includes(path))
   const [open, setOpen] = useState(Boolean(context))
@@ -124,20 +130,30 @@ export function NoteActions({ path, rename, context, dismiss }: {
       {!context && <button type="button" ref={trigger} className="icon-btn" title="More note actions" aria-label="More note actions"
         aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>⋯</button>}
       {open && <div className="menu" role="menu" aria-label="Note actions">
-        <button className="menu-item" role="menuitem" onClick={() => action(() => useStore.getState().togglePin(path))}>
+        {explorer === 'file' && <button className="menu-item" role="menuitem" onClick={() => action(() => void useStore.getState().openFile(path).catch(tell))}>Open note</button>}
+        {folder && <>
+          <button className="menu-item" role="menuitem" onClick={() => action(() => void useStore.getState().createFile(path).catch(tell))}>New note here</button>
+          <button className="menu-item" role="menuitem" onClick={() => action(() => void useStore.getState().createDir(path).catch(tell))}>New folder here</button>
+        </>}
+        {!folder && <button className="menu-item" role="menuitem" onClick={() => action(() => useStore.getState().togglePin(path))}>
           {pinned ? 'Unpin from sidebar' : 'Pin to sidebar'}
-        </button>
-        <button className="menu-item" role="menuitem" onClick={() => action(() => useStore.getState().toggleTabPin(path))}>
+        </button>}
+        {!folder && tabOpen && <button className="menu-item" role="menuitem" onClick={() => action(() => useStore.getState().toggleTabPin(path))}>
           {tabPinned ? 'Unpin tab' : 'Pin tab'}
-        </button>
-        <button className="menu-item" role="menuitem" onClick={() => action(rename)}>Rename note</button>
+        </button>}
+        <button className="menu-item" role="menuitem" onClick={() => action(rename)}>{folder ? 'Rename folder' : 'Rename note'}</button>
         <button className="menu-item" role="menuitem" onClick={() => action(() => setMoving(true), true)}>Move to folder…</button>
         <button className="menu-item" role="menuitem" onClick={() => action(() => copy(path))}>Copy vault-relative path</button>
-        <button className="menu-item" role="menuitem" onClick={() => action(() => copy('[[' + path.replace(/\.md$/i, '') + ']]'))}>Copy wikilink</button>
-        <button className="menu-item" role="menuitem" onClick={() => action(() => void useStore.getState().closeTab(path).catch(tell))}>Close tab</button>
+        {!folder && <button className="menu-item" role="menuitem" onClick={() => action(() => copy('[[' + path.replace(/\.md$/i, '') + ']]'))}>Copy wikilink</button>}
+        {!folder && tabOpen && <button className="menu-item" role="menuitem" onClick={() => action(() => void useStore.getState().closeTab(path).catch(tell))}>Close tab</button>}
+        {explorer && <button className="menu-item" role="menuitem" onClick={() => action(() => {
+          void ask('Delete “' + baseOf(path) + '”?').then((ok) => {
+            if (ok) return folder ? useStore.getState().deleteDir(path) : useStore.getState().deleteFile(path)
+          }).catch(tell)
+        })}>{folder ? 'Delete folder' : 'Delete note'}</button>}
       </div>}
       {copied && <span className="note-action-status" role="status">Copied</span>}
-      {moving && <MoveNote path={path} close={() => {
+      {moving && <MoveEntry path={path} folder={folder} close={() => {
         setMoving(false)
         const origin = context?.origin ?? trigger.current
         origin?.focus()

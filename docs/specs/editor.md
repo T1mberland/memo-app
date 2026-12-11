@@ -30,7 +30,8 @@ Insert mode. Settings accepts mode-specific key mappings and saves them in
 the vault settings file. A plain yank also writes to the system clipboard. Use
 "+p to paste from the system clipboard and p to paste from the Vim register.
 
-Notes open in session tabs. Opening the same path selects its existing tab.
+Notes open in tabs. Pinned tabs always restore when the vault reopens. The
+**Restore unpinned tabs** setting controls restoration of the remaining tabs. Opening the same path selects its existing tab.
 The editor saves on a switch and holds unsaved drafts if a write is blocked.
 Closing a tab with an unresolved draft keeps it open for review.
 
@@ -94,3 +95,5 @@ The note title menu offers pinning, renaming, moving, path and wikilink copying,
 - [x] EDIT-019 Render math in Markdown table cells
 
 - [x] EDIT-020 Add a note actions menu
+
+- [x] EDIT-021 Restore pinned and optionally other tabs

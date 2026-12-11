@@ -31,6 +31,8 @@ a production build, run npm run build and serve dist/ over HTTPS or localhost.
 
 ## Editor and navigation
 
+- Pin the current tab using **⋯ → Pin tab**. Pinned tabs are always restored. Settings → **Restore unpinned tabs** controls whether other tabs are reopened.
+
 - Use **⋯** beside the note title to pin, rename, or move the note, copy its path or wikilink, or close the tab.
 
 - Type [[ to search for a note at the cursor. Use the arrow keys and Enter

@@ -49,6 +49,7 @@ function MoveNote({ path, close }: { path: string; close: () => void }) {
 }
 
 export function NoteActions({ path, rename }: { path: string; rename: () => void }) {
+  const tabPinned = useStore((state) => state.pinnedTabs.includes(path))
   const pinned = useStore((state) => state.pinned.includes(path))
   const [open, setOpen] = useState(false)
   const [moving, setMoving] = useState(false)
@@ -100,6 +101,9 @@ export function NoteActions({ path, rename }: { path: string; rename: () => void
       {open && <div className="menu" role="menu" aria-label="Note actions">
         <button className="menu-item" role="menuitem" onClick={() => action(() => useStore.getState().togglePin(path))}>
           {pinned ? 'Unpin from sidebar' : 'Pin to sidebar'}
+        </button>
+        <button className="menu-item" role="menuitem" onClick={() => action(() => useStore.getState().toggleTabPin(path))}>
+          {tabPinned ? 'Unpin tab' : 'Pin tab'}
         </button>
         <button className="menu-item" role="menuitem" onClick={() => action(rename)}>Rename note</button>
         <button className="menu-item" role="menuitem" onClick={() => action(() => setMoving(true))}>Move to folder…</button>

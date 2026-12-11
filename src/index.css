@@ -1491,3 +1491,10 @@ dialog.settings-panel::backdrop {
 
 .move-note-dialog input { width: 100%; }
 .move-note-folders { max-height: 40vh; overflow: auto; margin-block: 0.75rem; }
+
+.note-tab-pin {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-inline-end: 0.35em;
+  color: var(--accent);
+}

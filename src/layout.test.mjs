@@ -1069,6 +1069,29 @@ try {
   await waitFor(() => lo.evaluate(() => navigator.clipboard.readText()),
     (text) => text === '[[Research/Notes/Render]]', 'note menu copies a wikilink for the new path')
 
+  await more.click()
+  await lo.getByRole('menuitem', { name: 'Pin tab', exact: true }).click()
+  const pinnedPath = 'Research/Notes/Render.md'
+  const tabsFor = (path) => lo.locator('.note-tab-name[title="' + path + '"]')
+  await waitFor(async () => JSON.parse(await readSetting(lo, 'memo:pinned-tabs') ?? '[]'),
+    (pins) => pins.includes(pinnedPath), 'pinned tab is saved in the vault')
+  await tabsFor('Research title.md').click()
+  await waitFor(() => readSetting(lo, 'mdd:last-file'),
+    (path) => path === 'Research title.md', 'active tab is saved')
+  await lo.reload()
+  await tabsFor(pinnedPath).waitFor()
+  await waitFor(() => tabsFor('Research title.md').getAttribute('aria-current'),
+    (value) => value === 'page', 'restores ordinary tabs and active selection by default')
+  await lo.click('.sidebar-header [title="Settings"]')
+  await lo.getByRole('checkbox', { name: 'Restore unpinned tabs' }).uncheck()
+  await lo.keyboard.press('Escape')
+  await waitFor(() => readSetting(lo, 'memo:restore-tabs'),
+    (value) => value === 'false', 'ordinary tab preference is saved')
+  await lo.reload()
+  await waitFor(() => tabsFor(pinnedPath).getAttribute('aria-current'),
+    (value) => value === 'page', 'pinned tab restores even when ordinary tabs are disabled')
+  assert.equal(await lo.locator('.note-tab').count(), 1)
+
   if (process.env.SHOTS) {
     const shot = (page, name) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
     // the phone rename test leaves the drawer open

@@ -22,6 +22,9 @@ import { tell } from './dialog'
 import { forgetSearchCache } from './search'
 import { isNarrow } from './layout'
 
+const PINNED_TABS = 'memo:pinned-tabs'
+const OPEN_TABS = 'memo:open-tabs'
+const RESTORE_TABS = 'memo:restore-tabs'
 const LAST_FILE = 'mdd:last-file'
 const VAULT_MODE = 'mdd:vault-mode' // 'local' or 'none'
 const SIDEBAR_OPEN = 'mdd:sidebar-open'
@@ -152,6 +155,7 @@ function storedPreferences() {
     // A hand-edited settings file can contain unsupported Vim mappings.
   }
   return {
+    restoreTabs: vaultSettings.getItem(RESTORE_TABS) !== 'false',
     recents: storedStrings(RECENTS),
     sidebarOpen: vaultSettings.getItem(SIDEBAR_OPEN) !== '0',
     sidebarWidth: Number(vaultSettings.getItem(SIDEBAR_WIDTH)) || 240,
@@ -182,6 +186,10 @@ interface Store {
   tree: TreeNode[]
   activePath: string | null
   tabs: string[]
+  pinnedTabs: string[]
+  restoreTabs: boolean
+  setRestoreTabs: (enabled: boolean) => void
+  toggleTabPin: (path: string) => void
   parkedDrafts: ReadonlyMap<string, TabDraft>
   closeTab: (path: string) => Promise<void>
   doc: string
@@ -255,8 +263,24 @@ export const useStore = create<Store>()((set, get) => {
     forgetSearchCache()
     set({ vault, pendingVault: null, vaultName: vault.name, ...storedPreferences() })
     await get().refreshTree()
+    if (get().vault !== vault) return
+    const paths = new Set<string>()
+    function collect(nodes: TreeNode[]) {
+      for (const node of nodes) {
+        if (node.kind === 'file') paths.add(node.path)
+        else collect(node.children ?? [])
+      }
+    }
+    collect(get().tree)
     const last = vaultSettings.getItem(LAST_FILE)
-    if (last) await get().openFile(last).catch(() => vaultSettings.removeItem(LAST_FILE))
+    const pinnedTabs = [...new Set(storedStrings(PINNED_TABS).filter((path) => paths.has(path)))]
+    const remembered = vaultSettings.getItem(OPEN_TABS) === null && last ? [last] : storedStrings(OPEN_TABS)
+    const tabs = get().restoreTabs
+      ? [...new Set([...remembered.filter((path) => paths.has(path)), ...pinnedTabs])]
+      : pinnedTabs
+    set({ tabs, pinnedTabs })
+    const active = last && tabs.includes(last) ? last : tabs[0]
+    if (active) await get().openFile(active).catch(() => vaultSettings.removeItem(LAST_FILE))
   }
 
   function setRecents(recents: string[]) {
@@ -281,9 +305,10 @@ export const useStore = create<Store>()((set, get) => {
     const under = (p: string) => p === from || p.startsWith(`${from}/`)
     const moved = (p: string) => (to === null ? null : to + p.slice(from.length))
     const keep = (p: string | null): p is string => p !== null
-    const { activePath, recents, collapsedDirs, manualOrder, pinned, tabs, parkedDrafts } = get()
+    const { activePath, recents, collapsedDirs, manualOrder, pinned, tabs, pinnedTabs, parkedDrafts } = get()
     set({
       tabs: [...new Set(tabs.map((path) => under(path) ? moved(path) : path).filter(keep))],
+      pinnedTabs: [...new Set(pinnedTabs.map((path) => under(path) ? moved(path) : path).filter(keep))],
       parkedDrafts: new Map([...parkedDrafts].flatMap(([path, draft]) => {
         const next = under(path) ? moved(path) : path
         return next === null ? [] : [[next, draft] as const]
@@ -328,6 +353,7 @@ export const useStore = create<Store>()((set, get) => {
     tree: [],
     activePath: null,
     tabs: [],
+    pinnedTabs: [],
     parkedDrafts: new Map(),
     doc: '',
     docVersion: 0,
@@ -395,6 +421,7 @@ export const useStore = create<Store>()((set, get) => {
         tree: [],
         pinned: [],
         tabs: [],
+        pinnedTabs: [],
         parkedDrafts: new Map(),
         activePath: null,
         doc: '',
@@ -431,7 +458,10 @@ export const useStore = create<Store>()((set, get) => {
       } catch (err) {
         if (request === openRequest && err instanceof DOMException && err.name === 'NotFoundError' &&
             get().tabs.includes(path)) {
-          set({ tabs: get().tabs.filter((tab) => tab !== path) })
+          set({
+            tabs: get().tabs.filter((tab) => tab !== path),
+            pinnedTabs: get().pinnedTabs.filter((tab) => tab !== path),
+          })
           return
         }
         throw err
@@ -487,7 +517,7 @@ export const useStore = create<Store>()((set, get) => {
       const index = tabs.indexOf(path)
       if (index < 0) return
       const remaining = tabs.filter((tab) => tab !== path)
-      set({ tabs: remaining })
+      set({ tabs: remaining, pinnedTabs: get().pinnedTabs.filter((tab) => tab !== path) })
       if (activePath !== path) return
       liveText = null
       vaultSettings.removeItem(LAST_FILE)
@@ -557,6 +587,7 @@ export const useStore = create<Store>()((set, get) => {
       set({
         activePath: deleted ? null : activePath,
         tabs: deleted ? get().tabs.filter((tab) => tab !== activePath) : get().tabs,
+        pinnedTabs: deleted ? get().pinnedTabs.filter((tab) => tab !== activePath) : get().pinnedTabs,
         conflict: null,
         saveError: null,
         dirty: choice === 'merge' && !deleted && text !== savedText,
@@ -743,6 +774,7 @@ export const useStore = create<Store>()((set, get) => {
       set({
         activePath: text === null ? null : activePath,
         tabs: text === null ? current.tabs.filter((tab) => tab !== activePath) : current.tabs,
+        pinnedTabs: text === null ? current.pinnedTabs.filter((tab) => tab !== activePath) : current.pinnedTabs,
         doc: text ?? '',
         docVersion: docVersion + 1,
         wordCount: countWords(text ?? ''),
@@ -784,6 +816,17 @@ export const useStore = create<Store>()((set, get) => {
       set({ collapsedDirs: collapsed })
     },
 
+    setRestoreTabs: (restoreTabs) => {
+      vaultSettings.setItem(RESTORE_TABS, String(restoreTabs))
+      set({ restoreTabs })
+    },
+
+    toggleTabPin: (path) => {
+      const { tabs, pinnedTabs } = get()
+      if (!tabs.includes(path)) return
+      set({ pinnedTabs: pinnedTabs.includes(path) ? pinnedTabs.filter((tab) => tab !== path) : [...pinnedTabs, path] })
+    },
+
     setSettingsOpen: (open) => set({ settingsOpen: open }),
 
     setCodeHighlight: (enabled) => {
@@ -813,6 +856,20 @@ export const useStore = create<Store>()((set, get) => {
     },
   }
 })
+
+useStore.subscribe((state, previous) => {
+  if (!state.vault || state.vault !== previous.vault) return
+  if (state.pinnedTabs !== previous.pinnedTabs) {
+    vaultSettings.setItem(PINNED_TABS, JSON.stringify(state.pinnedTabs))
+  }
+  if (state.tabs !== previous.tabs || state.pinnedTabs !== previous.pinnedTabs ||
+      state.restoreTabs !== previous.restoreTabs) {
+    vaultSettings.setItem(OPEN_TABS, JSON.stringify(
+      state.restoreTabs ? state.tabs : state.tabs.filter((path) => state.pinnedTabs.includes(path)),
+    ))
+  }
+})
+
 
 // --- asset + wikilink resolution (used by the live preview) ---
 

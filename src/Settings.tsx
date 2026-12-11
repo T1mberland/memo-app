@@ -17,6 +17,8 @@ export function Settings() {
   const setTabSize = useStore((s) => s.setTabSize)
   const codeHighlight = useStore((s) => s.codeHighlight)
   const setCodeHighlight = useStore((s) => s.setCodeHighlight)
+  const restoreTabs = useStore((s) => s.restoreTabs)
+  const setRestoreTabs = useStore((s) => s.setRestoreTabs)
   const vimEnabled = useStore((s) => s.vimEnabled)
   const setVimEnabled = useStore((s) => s.setVimEnabled)
   const vimMappings = useStore((s) => s.vimMappings)
@@ -50,6 +52,11 @@ export function Settings() {
           <button type="button" className="btn" onClick={close}>Close</button>
         </div>
         <WorkspaceSettings />
+
+        <label className="settings-row">
+          <span className="settings-label">Restore unpinned tabs</span>
+          <input type="checkbox" checked={restoreTabs} onChange={(event) => setRestoreTabs(event.target.checked)} />
+        </label>
 
         <label className="settings-row">
           <span className="settings-label">Code syntax highlighting</span>

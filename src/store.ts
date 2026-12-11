@@ -1,3 +1,4 @@
+import { linkRewriter, normalizeVaultPath, notePaths } from './renameLinks'
 import { emptyLayout, groups, mapTabs, moveTab, restoreLayout, syncTabs, type SplitEdge, type TabLayout } from './tabLayout'
 import { vaultSettings, loadVaultSettings, flushVaultSettings } from './vaultSettings'
 import { dailyNotePath, folderPreference } from './preferences'
@@ -294,6 +295,66 @@ export const useStore = create<Store>()((set, get) => {
     set({ tabs, pinnedTabs, tabLayout: syncTabs(restoreLayout(vaultSettings.getItem(TAB_LAYOUT)), tabs, last) })
     const active = last && tabs.includes(last) ? last : tabs[0]
     if (active) await get().openFile(active).catch(() => vaultSettings.removeItem(LAST_FILE))
+  }
+
+  let movingLinks = Promise.resolve()
+
+  function moveAndUpdateLinks(vault: Vault, from: string, to: string): Promise<string> {
+    const operation = movingLinks.then(async () => {
+      if (get().vault !== vault) return from
+      const destination = await moveVia(vault, from, to)
+      if (destination === from || get().vault !== vault) return destination
+      repath(from, destination)
+      const skipped: string[] = []
+      try {
+        await get().refreshTree()
+        if (get().vault !== vault) return destination
+        const paths = notePaths(get().tree)
+        const rewrite = linkRewriter(paths, from, destination)
+        async function update(path: string) {
+          try {
+            const { text } = await vault.read(path)
+            if (get().vault !== vault) return
+            const draft = get().parkedDrafts.get(path)
+            const active = get().activePath === path
+            const updated = rewrite(text, path)
+            if (updated === text && !(draft && rewrite(draft.text, path) !== draft.text) &&
+                !(active && get().dirty && liveText !== null && rewrite(liveText, path) !== liveText)) return
+            if (draft || (active && (get().dirty || get().conflict || savedText !== text))) {
+              skipped.push(path)
+              return
+            }
+            await vault.write(path, updated, text)
+            const current = get()
+            if (current.vault !== vault || current.activePath !== path || savedText === updated) return
+            if (current.dirty || savedText !== text) {
+              if (current.dirty && savedText === text) {
+                set({ conflict: { disk: updated }, saveError: null })
+                skipped.push(path)
+              }
+              return
+            }
+            liveText = updated
+            savedText = updated
+            set({ doc: updated, docVersion: current.docVersion + 1, wordCount: countWords(updated),
+              outline: extractOutline(updated), outlineActive: null })
+          } catch {
+            skipped.push(path)
+          }
+        }
+        for (let start = 0; start < paths.length && get().vault === vault; start += 8) {
+          await Promise.all(paths.slice(start, start + 8).map(update))
+        }
+      } catch {
+        if (get().vault === vault) void tell('The file was moved, but Memo could not scan the vault to update links.')
+      }
+      if (skipped.length && get().vault === vault) {
+        void tell('Could not update links in these notes. Check for unsaved edits or changes on disk.\n\n' + skipped.sort().join('\n'))
+      }
+      return destination
+    })
+    movingLinks = operation.then(() => {}, () => {})
+    return operation
   }
 
   function setRecents(recents: string[]) {
@@ -611,11 +672,7 @@ export const useStore = create<Store>()((set, get) => {
           const titled = autoTitle && liveText === snapshot && PLACEHOLDER.test(base) ? autoName(snapshot) : null
           if (titled && `${titled}.md` !== base) {
             const destination = renamedPath(activePath, titled, 'file')
-            const moved = await moveVia(vault, activePath, destination).catch(() => null)
-            if (moved) {
-              repath(activePath, moved)
-              await get().refreshTree()
-            }
+            await moveAndUpdateLinks(vault, activePath, destination).catch(() => null)
           }
         } catch (err) {
           if (err instanceof DiskChanged) set({ conflict: { disk: err.text }, saveError: null })
@@ -689,9 +746,7 @@ export const useStore = create<Store>()((set, get) => {
         if (renamingActiveNote && get().docVersion === docVersion) path = get().activePath ?? path
         if (get().dirty) return
       }
-      const newPath = await moveVia(vault, path, renamedPath(path, newName.trim(), kind))
-      repath(path, newPath)
-      await get().refreshTree()
+      await moveAndUpdateLinks(vault, path, renamedPath(path, newName.trim(), kind))
     },
 
     createDir: async (dirPath = '') => {
@@ -765,10 +820,8 @@ export const useStore = create<Store>()((set, get) => {
         if (get().dirty) throw new Error('Resolve unsaved changes before moving this note.')
         if (activePath === path && get().docVersion === docVersion) path = get().activePath ?? path
       }
-      const moved = await moveVia(vault, path, join(folder, baseOf(path)))
-      repath(path, moved)
-      if (folder && get().collapsedDirs.has(folder)) get().toggleDir(folder)
-      await get().refreshTree()
+      const moved = await moveAndUpdateLinks(vault, path, join(folder, baseOf(path)))
+      if (get().vault === vault && folder && get().collapsedDirs.has(folder)) get().toggleDir(folder)
       return moved
     },
 
@@ -964,17 +1017,6 @@ export function resolveAsset(src: string, sourcePath?: string): Promise<string |
   return cached
 }
 
-function normalizeVaultPath(path: string) {
-  const parts: string[] = []
-  for (const part of path.split('/')) {
-    if (part === '..') {
-      if (!parts.length) return null
-      parts.pop()
-    } else if (part && part !== '.') parts.push(part)
-  }
-  return parts.join('/')
-}
-
 export async function resolveNoteEmbed(target: string, heading: string, sourcePath?: string, allowCurrent = false): Promise<{ text: string; path: string } | null> {
   const { vault, activePath } = useStore.getState()
   if (!vault) return null
@@ -1006,13 +1048,15 @@ export async function openWikilink(target: string): Promise<void> {
   const s = useStore.getState()
   if (!s.vault) return
   const name = target.trim()
-  const direct = name.toLowerCase().endsWith('.md') ? name : `${name}.md`
+  const root = name.replace(/^\//, '')
+  const direct = root.toLowerCase().endsWith('.md') ? root : `${root}.md`
   try {
     await s.openFile(direct) // covers [[folder/Note]] and exact root-level names
     return
   } catch {
     // not a direct path
   }
+  if (name.startsWith('/')) return
   const indexed = mdIndex.get(name.split('/').pop()!.toLowerCase().replace(/\.md$/, ''))
   if (indexed) {
     await s.openFile(indexed)

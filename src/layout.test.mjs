@@ -1244,6 +1244,80 @@ try {
   await lo.locator('.editor-split.vertical').waitFor({ state: 'detached' })
   assert.equal(await lo.locator('.editor-pane').count(), 2, 'closing the last tab collapses its group')
 
+  const related = [
+    '[[LinkCase/Target#Heading|alias]]',
+    '![[LinkCase/Target#Heading]]',
+    '[Title](<LinkCase/Target.md#Heading> "caption")',
+    '',
+    '[ref]: LinkCase/Target.md#Heading',
+    '',
+    '[[Target]]',
+    '`[[LinkCase/Target]]`',
+    '\\[[LinkCase/Target]]',
+    '```md',
+    '[[LinkCase/Target]]',
+    '```',
+  ]
+  await disk(lo, 'write', 'Incoming.md', related.join('\n'))
+  await disk(lo, 'write', 'Target.md', '# A different target')
+  await disk(lo, 'write', 'LinkCase/Target.md', '# Heading\n[Incoming](../Incoming.md)')
+  await disk(lo, 'write', 'Destination/Other.md', '# Destination')
+  await lo.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await lo.locator('.tree [data-path="Incoming.md"]').click()
+  const caseFolder = explorerFolder('LinkCase')
+  if (await caseFolder.getAttribute('aria-expanded') === 'false') await caseFolder.click()
+  const renameTarget = lo.locator('.tree [data-path="LinkCase/Target.md"]')
+  await renameTarget.click({ button: 'right' })
+  await lo.getByRole('menuitem', { name: 'Rename note' }).click()
+  const targetName = renameTarget.locator('.rename-input')
+  await targetName.fill('New Name')
+  await targetName.press('Enter')
+  const expected = [
+    '[[LinkCase/New Name#Heading|alias]]',
+    '![[LinkCase/New Name#Heading]]',
+    '[Title](<LinkCase/New%20Name.md#Heading> "caption")',
+    '',
+    '[ref]: LinkCase/New%20Name.md#Heading',
+    ...related.slice(5),
+  ].join('\n')
+  await waitFor(() => disk(lo, 'read', 'Incoming.md'), (text) => text === expected,
+    'renaming a note rewrites links, keeping aliases, fragments, code, and duplicate targets intact')
+  await waitFor(() => lo.locator('.cm-content').textContent(),
+    (text) => text?.includes('New Name'), 'the active referencing note sees the newest links')
+
+  await caseFolder.click({ button: 'right' })
+  await lo.getByRole('menuitem', { name: 'Move to folder…' }).click()
+  await lo.getByRole('dialog', { name: 'Move folder' }).getByRole('button', { name: 'Destination', exact: true }).click()
+  await waitFor(() => disk(lo, 'read', 'Incoming.md'),
+    (text) => text?.includes('[[Destination/LinkCase/New Name#Heading|alias]]'), 'moving a folder updates incoming links')
+  await waitFor(() => disk(lo, 'read', 'Destination/LinkCase/New Name.md'),
+    (text) => text?.includes('[Incoming](../../Incoming.md)'), 'moving a folder also fixes outgoing relative links')
+
+  const linkText = await disk(lo, 'read', 'Incoming.md')
+  await lo.locator('.cm-content').focus()
+  await lo.keyboard.press('Control+End')
+  await lo.keyboard.insertText(' unsaved draft')
+  const externalText = linkText + '\n\nOutside edit'
+  await disk(lo, 'write', 'Incoming.md', externalText)
+  await lo.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await lo.getByRole('button', { name: 'Review external change' }).waitFor()
+
+  const destination = explorerFolder('Destination')
+  if (await destination.getAttribute('aria-expanded') === 'false') await destination.click()
+  const movedFolder = explorerFolder('Destination/LinkCase')
+  if (await movedFolder.getAttribute('aria-expanded') === 'false') await movedFolder.click()
+  const movedTarget = lo.locator('.tree [data-path="Destination/LinkCase/New Name.md"]')
+  await movedTarget.click({ button: 'right' })
+  await lo.getByRole('menuitem', { name: 'Rename note' }).click()
+  const movedTitle = movedTarget.locator('.rename-input')
+  await movedTitle.fill('Final')
+  await movedTitle.press('Enter')
+  await waitFor(() => dialogText(lo), (message) => message?.includes('Could not update links') &&
+    message.includes('Incoming.md'), 'link update reports the conflicted note')
+  assert.equal(await disk(lo, 'read', 'Incoming.md'), externalText)
+  assert.match(await lo.locator('.cm-content').textContent(), /unsaved draft/)
+  await answerDialog(lo)
+
   if (process.env.SHOTS) {
     const shot = (page, name) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
     // the phone rename test leaves the drawer open

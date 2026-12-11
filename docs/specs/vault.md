@@ -19,6 +19,13 @@ local calendar date and the filename `YYYY-MM-DD.md`. The daily folder defaults
 to `Daily`, is configurable per vault, and is created as needed. Opening a
 daily note again preserves its contents.
 
+Renaming or moving notes and folders inside Memo updates incoming wikilinks,
+note embeds, and Markdown links to local `.md` files. Relative Markdown links
+in moved notes are adjusted too. The update preserves aliases and fragments,
+skips code and ambiguous wikilinks, and reports notes skipped because of drafts
+or write conflicts. Memo scans Markdown files on a move, and writes only notes
+whose text changes.
+
 Vault preferences and sidebar state are stored in .memo/settings.json.
 Memo seeds a missing settings file from legacy browser settings. An existing
 settings file takes precedence. Browser storage retains the folder handle
@@ -36,3 +43,5 @@ and whether the app should reopen it on launch.
 - [x] VAULT-005 Save preferences in the vault
 
 - [x] VAULT-006 Open today's Daily Note from a configurable folder
+
+- [x] VAULT-007 Update note links on rename or move

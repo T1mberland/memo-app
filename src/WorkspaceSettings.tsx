@@ -5,6 +5,7 @@ import { attachmentMode, attachmentModes, type AttachmentMode, folderPath, folde
 const actions = Object.keys(shortcutActions) as ShortcutAction[]
 
 export function WorkspaceSettings() {
+  const [daily, setDaily] = useState(() => folderPreference('daily'))
   const [notes, setNotes] = useState(() => folderPreference('notes'))
   const [mode, setMode] = useState(attachmentMode)
   const [images, setImages] = useState(() => folderPreference('images'))
@@ -18,16 +19,17 @@ export function WorkspaceSettings() {
     <form className="workspace-settings" onSubmit={async (event) => {
       event.preventDefault()
       try {
-        const paths = { notes: folderPath(notes), images: mode === 'fixed' || mode === 'subfolder' ? folderPath(images) : folderPreference('images') }
+        const paths = { daily: folderPath(daily), notes: folderPath(notes), images: mode === 'fixed' || mode === 'subfolder' ? folderPath(images) : folderPreference('images') }
         if (mode === 'subfolder' && !paths.images) throw new Error('Enter an attachment subfolder.')
         const assigned = actions.map((action) => bindings[action]).filter(Boolean)
         if (new Set(assigned).size !== assigned.length) throw new Error('Assign each shortcut to one action.')
         if (assigned.includes('Mod+s')) throw new Error('Mod+s is reserved for saving the current note.')
         vaultSettings.setItem('memo:attachment-mode', mode)
-        for (const kind of ['notes', 'images'] as const) vaultSettings.setItem('memo:folder:' + kind, paths[kind])
+        for (const kind of ['notes', 'images', 'daily'] as const) vaultSettings.setItem('memo:folder:' + kind, paths[kind])
         for (const action of actions) vaultSettings.setItem('memo:shortcut:' + action, bindings[action])
         await flushVaultSettings()
         setNotes(paths.notes)
+        setDaily(paths.daily)
         setImages(paths.images)
         setError('')
         setStatus('Preferences saved')
@@ -38,6 +40,9 @@ export function WorkspaceSettings() {
     }}>
       <label>New note folder
         <input className="text-input" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Vault root" />
+      </label>
+      <label>Daily notes folder
+        <input className="text-input" value={daily} onChange={(event) => setDaily(event.target.value)} placeholder="Vault root" />
       </label>
       <label>Image attachment location
         <select className="text-input" value={mode} onChange={(event) => setMode(event.target.value as AttachmentMode)}>

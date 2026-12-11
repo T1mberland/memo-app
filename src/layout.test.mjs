@@ -1146,6 +1146,75 @@ try {
   await waitFor(themeValue, (value) => value === '', 'disabling vault CSS removes it')
   await lo.keyboard.press('Escape')
 
+  await lo.getByRole('button', { name: 'Hide outline' }).click()
+  await lo.locator('.outline').waitFor({ state: 'detached' })
+  await waitFor(() => readSetting(lo, 'memo:outline-open'), (value) => value === 'false',
+    'outline visibility is saved')
+  await lo.getByRole('button', { name: 'Show outline' }).click()
+  await lo.locator('.outline').waitFor()
+  await lo.getByRole('button', { name: 'Hide outline' }).click()
+
+  await lo.click('.sidebar-header [title="Settings"]')
+  await lo.getByRole('checkbox', { name: 'Restore unpinned tabs' }).check()
+  await lo.getByRole('checkbox', { name: 'Vim mode' }).uncheck()
+  await lo.getByRole('textbox', { name: 'Daily notes folder' }).fill('Journal/Day')
+  await lo.getByRole('button', { name: 'Save preferences' }).click()
+  await waitFor(() => readSetting(lo, 'memo:folder:daily'), (value) => value === 'Journal/Day',
+    'daily note folder preference is saved')
+  await lo.keyboard.press('Escape')
+
+  const renderPath = 'Math/Notes/Render.md'
+  const researchPath = 'Research title.md'
+  const tab = (path) => lo.locator('.note-tab[data-tab="' + path + '"]')
+  const pane = (path) => lo.getByRole('region', { name: 'Editor group for ' + path })
+  const tabOrder = () => lo.locator('.note-tab').evaluateAll((rows) => rows.map((row) => row.dataset.tab))
+
+  await tab(researchPath).dragTo(tab(renderPath), { targetPosition: { x: 4, y: 15 } })
+  await waitFor(tabOrder, (tabs) => tabs.join('|') === [researchPath, renderPath].join('|'),
+    'dragging a tab before another tab changes the order')
+  await pane(researchPath).waitFor()
+  const body = pane(researchPath).locator('.editor-pane-body')
+  let bounds = await body.boundingBox()
+  await tab(renderPath).dragTo(body, { targetPosition: { x: bounds.width - 12, y: bounds.height / 2 } })
+  await lo.locator('.editor-split.horizontal').waitFor()
+  await pane(researchPath).locator('.pane-preview').waitFor()
+  await pane(renderPath).locator('.cm-content').waitFor()
+  assert.equal(await lo.locator('.cm-content').count(), 1, 'split groups share the active editor')
+
+  const dateName = await lo.evaluate(() => {
+    const today = new Date()
+    return [today.getFullYear(), today.getMonth() + 1, today.getDate()]
+      .map((part) => String(part).padStart(2, '0')).join('-')
+  })
+  const dailyPath = 'Journal/Day/' + dateName + '.md'
+  const dailyButton = lo.getByRole('button', { name: 'Open today’s daily note' })
+  await dailyButton.click()
+  await pane(dailyPath).locator('.cm-content').waitFor()
+  await lo.keyboard.insertText('Daily note body')
+  const dailyBody = pane(dailyPath).locator('.editor-pane-body')
+  bounds = await dailyBody.boundingBox()
+  await tab(dailyPath).dragTo(dailyBody, { targetPosition: { x: bounds.width / 2, y: bounds.height - 20 } })
+  await lo.locator('.editor-split.vertical').waitFor()
+  await waitFor(() => disk(lo, 'read', dailyPath), (text) => text === 'Daily note body',
+    'moving an edited tab to a bottom split preserves its contents')
+  await dailyButton.click()
+  assert.equal(await tab(dailyPath).count(), 1, 'opening Daily Note again reuses the existing tab')
+  await pane(researchPath).locator('.open-note-embed').click()
+  await pane(researchPath).locator('.cm-content').waitFor()
+  await waitFor(() => readSetting(lo, 'memo:tab-layout'), (value) => value?.includes('"vertical"'),
+    'split layout is saved')
+  await waitFor(() => readSetting(lo, 'mdd:last-file'), (value) => value === researchPath,
+    'active split group is saved')
+
+  await lo.reload()
+  await lo.locator('.editor-split.horizontal .editor-split.vertical').waitFor()
+  await pane(researchPath).locator('.cm-content').waitFor()
+  await lo.getByRole('button', { name: 'Show outline' }).waitFor()
+  assert.equal(await lo.locator('.outline').count(), 0, 'outline stays hidden after reload')
+  await tab(dailyPath).getByRole('button', { name: 'Close ' + dailyPath }).click()
+  await lo.locator('.editor-split.vertical').waitFor({ state: 'detached' })
+  assert.equal(await lo.locator('.editor-pane').count(), 2, 'closing the last tab collapses its group')
+
   if (process.env.SHOTS) {
     const shot = (page, name) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
     // the phone rename test leaves the drawer open

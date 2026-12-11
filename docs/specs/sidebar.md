@@ -25,7 +25,7 @@ hover, active, or plain — with a short gradient fade over the end of the name.
 Hover, keyboard focus, or being the active note reveals it; it hides while a
 drag is live or the row is renaming. On touch it stays visible.
 
-Pinned, Recent, and Notes can be collapsed independently. Settings records application shortcuts for new note, search, sidebar toggle, and closing a tab.
+Pinned, Recent, and Notes can be collapsed independently. Settings records application shortcuts for new note, today’s daily note, search, sidebar and outline toggles, and closing a tab. The calendar button opens today’s daily note.
 
 Right-click a file (including Pinned, Recent and search results) for note actions. Right-click a folder to create a note or subfolder there, rename or move it, copy its path, or delete it once empty.
 

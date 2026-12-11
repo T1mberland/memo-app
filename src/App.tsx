@@ -9,12 +9,10 @@ import { DialogHost } from './Dialog'
 import { useNarrow } from './layout'
 import { useLingering } from './motion'
 import { supported } from './vault'
-import { Editor } from './Editor'
+import { EditorPanes } from './EditorPanes'
 import { Outline } from './Outline'
 import { Settings } from './Settings'
 import { Sidebar } from './Sidebar'
-import { Tabs } from './Tabs'
-import { NoteTitle } from './NoteTitle'
 import { editorView } from './viewRef'
 
 // Keep in step with <title> and og:title in index.html.
@@ -28,6 +26,7 @@ export default function App() {
   const settingsOpen = useStore((s) => s.settingsOpen)
   const theme = useStore((s) => s.theme)
   const narrow = useNarrow()
+  const outlineOpen = useStore((s) => s.outlineOpen)
   const customCss = useStore((s) => s.customCss)
   useVaultTheme(vault, customCss)
 
@@ -65,6 +64,14 @@ export default function App() {
         event.preventDefault()
         event.stopPropagation()
         void state.createFile().catch((error: unknown) => tell(error))
+      } else if (chord === shortcut('dailyNote')) {
+        event.preventDefault()
+        event.stopPropagation()
+        void state.openDailyNote().catch(tell)
+      } else if (chord === shortcut('outline')) {
+        event.preventDefault()
+        event.stopPropagation()
+        state.toggleOutline()
       } else if (chord === shortcut('closeTab') && state.activePath) {
         event.preventDefault()
         event.stopPropagation()
@@ -122,18 +129,9 @@ export default function App() {
             <SidebarLeft size={18} />
           </button>
         )}
-        <Tabs sidebarHidden={!sidebarOpen} />
-        {activePath ? (
-          <>
-            <NoteTitle key={activePath} path={activePath} />
-            <Editor />
-          </>
-        ) : (
-          <div className="empty-state">Select a note, or make one from the sidebar</div>
-        )}
-        <StatusBar />
+        <EditorPanes narrow={narrow} sidebarHidden={!sidebarOpen} status={<StatusBar />} />
       </main>
-      {activePath && <Outline />}
+      {activePath && outlineOpen && !narrow && <Outline />}
     </div>
   )
 }

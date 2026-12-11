@@ -8,7 +8,6 @@ export function Outline() {
   const outlineActive = useStore((s) => s.outlineActive)
   const outlineWidth = useStore((s) => s.outlineWidth)
   const setOutlineWidth = useStore((s) => s.setOutlineWidth)
-  if (outline.length === 0) return null
 
   return (
     <aside className="outline" style={{ width: outlineWidth }}>
@@ -22,6 +21,7 @@ export function Outline() {
           the resize strip that hangs outside the pane's left edge */}
       <div className="outline-scroll">
         <div className="section-label">Outline</div>
+        {outline.length === 0 && <p className="outline-empty">No headings</p>}
         {outline.map((h, i) => (
           <div
             key={`${h.line}-${i}`}

@@ -1506,3 +1506,79 @@ dialog.settings-panel::backdrop {
   max-height: calc(100dvh - 8px);
   overflow: auto;
 }
+
+.editor-split,
+.editor-pane,
+.editor-pane-body {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.editor-split {
+  gap: 1px;
+  background: var(--border);
+}
+
+.editor-split.vertical,
+.editor-pane,
+.editor-pane-body {
+  flex-direction: column;
+}
+
+.editor-pane {
+  background: var(--bg);
+}
+
+.editor-pane-body {
+  position: relative;
+}
+
+.note-tab[data-insert-before] {
+  box-shadow: inset 2px 0 var(--accent);
+}
+
+.note-tabs[data-tab-insertion] .note-tab:last-of-type {
+  box-shadow: inset -2px 0 var(--accent);
+}
+
+.editor-drop-preview {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  background: color-mix(in srgb, var(--accent) 19%, transparent);
+  border: 2px solid var(--accent);
+}
+
+.editor-drop-preview.left { right: 50%; }
+.editor-drop-preview.right { left: 50%; }
+.editor-drop-preview.top { bottom: 50%; }
+.editor-drop-preview.bottom { top: 50%; }
+
+.pane-preview {
+  flex: 1;
+  overflow: auto;
+  padding: 1.25rem 1.5rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.pane-preview img { max-width: 100%; }
+.pane-preview pre, .pane-preview .katex-display { overflow-x: auto; }
+.pane-preview-error { margin-inline: 1.5rem; }
+
+.pane-editor-slot,
+.pane-editor-host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.outline-empty {
+  margin: 0.5rem 10px;
+  color: var(--muted);
+}

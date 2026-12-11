@@ -1,3 +1,4 @@
+import SidebarRight from 'reicon-react/icons/SidebarRight'
 import { NoteActions } from './NoteActions'
 import { useRef, useState } from 'react'
 import { tell } from './dialog'
@@ -5,7 +6,9 @@ import { useStore } from './store'
 import { baseOf } from './vault'
 import { editorView } from './viewRef'
 
-export function NoteTitle({ path }: { path: string }) {
+export function NoteTitle({ path, showOutlineToggle }: { path: string; showOutlineToggle: boolean }) {
+  const outlineOpen = useStore((state) => state.outlineOpen)
+  const toggleOutline = useStore((state) => state.toggleOutline)
   const title = baseOf(path).replace(/\.md$/i, '')
   const [value, setValue] = useState(title)
   const input = useRef<HTMLInputElement>(null)
@@ -56,6 +59,10 @@ export function NoteTitle({ path }: { path: string }) {
           cancelled.current = false
         }}
       />
+      {showOutlineToggle && <button type="button" className="icon-btn" title={outlineOpen ? 'Hide outline' : 'Show outline'}
+        aria-label={outlineOpen ? 'Hide outline' : 'Show outline'} aria-expanded={outlineOpen} onClick={toggleOutline}>
+        <SidebarRight size={17} />
+      </button>}
       <NoteActions path={path} rename={() => {
         input.current?.focus()
         input.current?.select()

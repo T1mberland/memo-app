@@ -1,6 +1,8 @@
 import { vaultSettings } from './vaultSettings'
 export const shortcutActions = {
   newNote: 'New note',
+  dailyNote: 'Open today’s daily note',
+  outline: 'Toggle outline',
   search: 'Search notes',
   sidebar: 'Toggle sidebar',
   closeTab: 'Close current note tab',
@@ -8,6 +10,8 @@ export const shortcutActions = {
 
 export const defaultShortcuts = {
   newNote: 'Mod+Alt+n',
+  dailyNote: '',
+  outline: '',
   search: 'Mod+k',
   sidebar: 'Mod+' + String.fromCharCode(92),
   closeTab: '',
@@ -26,8 +30,8 @@ export function keyChord(event: KeyboardEvent) {
   return [...modifiers.filter(Boolean), event.key === ' ' ? 'Space' : event.key.toLowerCase()].join('+')
 }
 
-export function folderPreference(kind: 'notes' | 'images') {
-  return vaultSettings.getItem('memo:folder:' + kind) ?? (kind === 'images' ? 'attachments' : '')
+export function folderPreference(kind: 'notes' | 'images' | 'daily') {
+  return vaultSettings.getItem('memo:folder:' + kind) ?? ({ notes: '', images: 'attachments', daily: 'Daily' }[kind])
 }
 
 export function folderPath(value: string) {
@@ -59,4 +63,10 @@ export function attachmentDestination(noteFolder: string) {
     case 'subfolder': return [noteFolder, folderPreference('images')].filter(Boolean).join('/')
     case 'fixed': return folderPreference('images')
   }
+}
+
+export function dailyNotePath(date = new Date()) {
+  const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, '0')).join('-')
+  return [folderPath(folderPreference('daily')), day + '.md'].filter(Boolean).join('/')
 }

@@ -16,8 +16,7 @@ cursor leaves that line — it never overwrites a chosen name or an existing fil
 
 Autosave fires on idle and on ⌘S. Edits made outside the app (Obsidian,
 Syncthing, git) are picked up when the window regains focus. An outline panel
-updates as headings change, tracks scroll position, and jumps on click. Dark mode, word count, adjustable tab
-size, Vesper theme.
+updates as headings change, tracks scroll position, and jumps on click. The title bar toggles the outline on desktop, and the vault remembers its visibility. Settings can assign an outline shortcut. Dark mode, word count, adjustable tab size, Vesper theme.
 
 Vaults can opt into a custom theme from `.memo/theme.css` in Settings. The stylesheet is read asynchronously on vault open and refreshed when the window regains focus. Turning it off or switching vaults removes the styles.
 
@@ -36,6 +35,13 @@ Notes open in tabs. Pinned tabs always restore when the vault reopens. The
 **Restore unpinned tabs** setting controls restoration of the remaining tabs. Opening the same path selects its existing tab.
 The editor saves on a switch and holds unsaved drafts if a write is blocked.
 Closing a tab with an unresolved draft keeps it open for review.
+
+Drag desktop tabs along a tab bar to reorder or into another group's tab bar
+to move them. A drop along any edge of an editor creates a group on that side.
+The active group edits; other groups show rendered Markdown and switch to
+editing when their tab or preview is clicked. Empty groups collapse. The vault
+restores group layout and tab order for whichever tabs are eligible to reopen.
+Narrow screens show all open tabs in a single bar.
 
 Drop local image files onto the editor to save them and insert Obsidian image embeds. Image embeds support paths and width hints. Note embeds render Markdown for the note or named heading.
 
@@ -103,3 +109,6 @@ Right-click a tab to open the same menu for that note. The note title menu offer
 - [x] EDIT-022 Open note actions from a tab context menu
 
 - [x] EDIT-023 Load an optional vault stylesheet
+
+- [x] EDIT-024 Reorder and split editor tabs by dragging
+- [x] EDIT-025 Toggle the outline

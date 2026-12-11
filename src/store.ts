@@ -1,5 +1,6 @@
+import { emptyLayout, groups, mapTabs, moveTab, restoreLayout, syncTabs, type SplitEdge, type TabLayout } from './tabLayout'
 import { vaultSettings, loadVaultSettings, flushVaultSettings } from './vaultSettings'
-import { folderPreference } from './preferences'
+import { dailyNotePath, folderPreference } from './preferences'
 import { defaultVimMappings, parseVimMappings } from './vimMappings'
 import { create } from 'zustand'
 import {
@@ -22,6 +23,8 @@ import { tell } from './dialog'
 import { forgetSearchCache } from './search'
 import { isNarrow } from './layout'
 
+const TAB_LAYOUT = 'memo:tab-layout'
+const OUTLINE_OPEN = 'memo:outline-open'
 const PINNED_TABS = 'memo:pinned-tabs'
 const OPEN_TABS = 'memo:open-tabs'
 const RESTORE_TABS = 'memo:restore-tabs'
@@ -161,6 +164,7 @@ function storedPreferences() {
     recents: storedStrings(RECENTS),
     sidebarOpen: vaultSettings.getItem(SIDEBAR_OPEN) !== '0',
     sidebarWidth: Number(vaultSettings.getItem(SIDEBAR_WIDTH)) || 240,
+    outlineOpen: vaultSettings.getItem(OUTLINE_OPEN) !== 'false',
     outlineWidth: Number(vaultSettings.getItem(OUTLINE_WIDTH)) || 210,
     collapsedDirs: new Set(storedStrings(COLLAPSED)),
     vimEnabled: vaultSettings.getItem(VIM_ENABLED) === 'true',
@@ -188,6 +192,11 @@ interface Store {
   tree: TreeNode[]
   activePath: string | null
   tabs: string[]
+  tabLayout: TabLayout
+  dragTab: (path: string, group: string, before?: string, edge?: SplitEdge) => Promise<void>
+  openDailyNote: () => Promise<void>
+  outlineOpen: boolean
+  toggleOutline: () => void
   pinnedTabs: string[]
   customCss: boolean
   setCustomCss: (enabled: boolean) => void
@@ -282,7 +291,7 @@ export const useStore = create<Store>()((set, get) => {
     const tabs = get().restoreTabs
       ? [...new Set([...remembered.filter((path) => paths.has(path)), ...pinnedTabs])]
       : pinnedTabs
-    set({ tabs, pinnedTabs })
+    set({ tabs, pinnedTabs, tabLayout: syncTabs(restoreLayout(vaultSettings.getItem(TAB_LAYOUT)), tabs, last) })
     const active = last && tabs.includes(last) ? last : tabs[0]
     if (active) await get().openFile(active).catch(() => vaultSettings.removeItem(LAST_FILE))
   }
@@ -309,8 +318,9 @@ export const useStore = create<Store>()((set, get) => {
     const under = (p: string) => p === from || p.startsWith(`${from}/`)
     const moved = (p: string) => (to === null ? null : to + p.slice(from.length))
     const keep = (p: string | null): p is string => p !== null
-    const { activePath, recents, collapsedDirs, manualOrder, pinned, tabs, pinnedTabs, parkedDrafts } = get()
+    const { activePath, recents, collapsedDirs, manualOrder, pinned, tabs, pinnedTabs, parkedDrafts, tabLayout } = get()
     set({
+      tabLayout: mapTabs(tabLayout, (path) => under(path) ? moved(path) : path),
       tabs: [...new Set(tabs.map((path) => under(path) ? moved(path) : path).filter(keep))],
       pinnedTabs: [...new Set(pinnedTabs.map((path) => under(path) ? moved(path) : path).filter(keep))],
       parkedDrafts: new Map([...parkedDrafts].flatMap(([path, draft]) => {
@@ -357,6 +367,7 @@ export const useStore = create<Store>()((set, get) => {
     tree: [],
     activePath: null,
     tabs: [],
+    tabLayout: emptyLayout,
     pinnedTabs: [],
     parkedDrafts: new Map(),
     doc: '',
@@ -425,6 +436,7 @@ export const useStore = create<Store>()((set, get) => {
         tree: [],
         pinned: [],
         tabs: [],
+        tabLayout: emptyLayout,
         pinnedTabs: [],
         parkedDrafts: new Map(),
         activePath: null,
@@ -489,9 +501,11 @@ export const useStore = create<Store>()((set, get) => {
       savedText = draft?.saved ?? text
       vaultSettings.setItem(LAST_FILE, path)
       setRecents([path, ...current.recents.filter((p) => p !== path)].slice(0, 5))
+      const tabs = current.tabs.includes(path) ? current.tabs : [...current.tabs, path]
       set({
         activePath: path,
-        tabs: current.tabs.includes(path) ? current.tabs : [...current.tabs, path],
+        tabs,
+        tabLayout: syncTabs(syncTabs(current.tabLayout, current.tabs, current.activePath), tabs, path, current.activePath),
         parkedDrafts,
         doc: text,
         docVersion: current.docVersion + 1,
@@ -503,6 +517,35 @@ export const useStore = create<Store>()((set, get) => {
         outlineActive: null,
         sidebarOpen: isNarrow() ? false : current.sidebarOpen,
       })
+    },
+
+    dragTab: async (path, group, before, edge) => {
+      const { tabLayout, tabs, activePath } = get()
+      const layout = syncTabs(tabLayout, tabs, activePath)
+      const moved = moveTab(layout, path, group, before, edge)
+      if (moved === layout) return
+      set({ tabLayout: moved, tabs: groups(moved).flatMap((pane) => pane.tabs) })
+      await get().openFile(path)
+    },
+
+    openDailyNote: async () => {
+      const { vault } = get()
+      if (!vault) return
+      const path = dailyNotePath()
+      if (get().activePath === path) return get().openFile(path)
+      const folder = dirOf(path)
+      if (folder) await vault.mkdir(folder)
+      await vault.ensureNote(path)
+      if (get().vault !== vault) return
+      if (folder && get().collapsedDirs.has(folder)) get().toggleDir(folder)
+      await get().refreshTree()
+      if (get().vault === vault) await get().openFile(path)
+    },
+
+    toggleOutline: () => {
+      const outlineOpen = !get().outlineOpen
+      vaultSettings.setItem(OUTLINE_OPEN, String(outlineOpen))
+      set({ outlineOpen })
     },
 
     closeTab: async (path) => {
@@ -521,12 +564,13 @@ export const useStore = create<Store>()((set, get) => {
       const index = tabs.indexOf(path)
       if (index < 0) return
       const remaining = tabs.filter((tab) => tab !== path)
-      set({ tabs: remaining, pinnedTabs: get().pinnedTabs.filter((tab) => tab !== path) })
+      const pane = groups(get().tabLayout).find((group) => group.tabs.includes(path))
+      set({ tabs: remaining, tabLayout: mapTabs(get().tabLayout, (tab) => tab === path ? null : tab), pinnedTabs: get().pinnedTabs.filter((tab) => tab !== path) })
       if (activePath !== path) return
       liveText = null
       vaultSettings.removeItem(LAST_FILE)
       set({ activePath: null, doc: '', wordCount: 0, outline: [], outlineActive: null })
-      const neighbor = remaining[Math.min(index, remaining.length - 1)]
+      const neighbor = pane?.tabs.find((tab) => tab !== path) ?? remaining[Math.min(index, remaining.length - 1)]
       if (neighbor) await get().openFile(neighbor)
     },
 
@@ -872,11 +916,11 @@ useStore.subscribe((state, previous) => {
   if (state.pinnedTabs !== previous.pinnedTabs) {
     vaultSettings.setItem(PINNED_TABS, JSON.stringify(state.pinnedTabs))
   }
-  if (state.tabs !== previous.tabs || state.pinnedTabs !== previous.pinnedTabs ||
+  if (state.tabLayout !== previous.tabLayout || state.tabs !== previous.tabs || state.pinnedTabs !== previous.pinnedTabs ||
       state.restoreTabs !== previous.restoreTabs) {
-    vaultSettings.setItem(OPEN_TABS, JSON.stringify(
-      state.restoreTabs ? state.tabs : state.tabs.filter((path) => state.pinnedTabs.includes(path)),
-    ))
+    const tabs = state.restoreTabs ? state.tabs : state.tabs.filter((path) => state.pinnedTabs.includes(path))
+    vaultSettings.setItem(OPEN_TABS, JSON.stringify(tabs))
+    vaultSettings.setItem(TAB_LAYOUT, JSON.stringify(syncTabs(state.tabLayout, tabs, state.activePath)))
   }
 })
 

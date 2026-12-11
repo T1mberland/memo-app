@@ -1,3 +1,4 @@
+import CalendarDay from 'reicon-react/icons/CalendarDay'
 import { NoteActions, type TabMenuPosition } from './NoteActions'
 import { vaultSettings } from './vaultSettings'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -117,6 +118,10 @@ export function Sidebar({ closing }: { closing?: boolean }) {
         </button>
         <button className="icon-btn" title="New note" aria-label="New note" onClick={() => void createFile().catch((error: unknown) => tell(error))}>
           <NoteAdd size={16} />
+        </button>
+        <button className="icon-btn" title="Open today’s daily note" aria-label="Open today’s daily note"
+          onClick={() => void useStore.getState().openDailyNote().catch(tell)}>
+          <CalendarDay size={16} />
         </button>
         <button className="icon-btn" title="New folder" aria-label="New folder" onClick={() => void createDir().catch(say)}>
           <FolderAdd size={16} />

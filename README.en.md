@@ -54,6 +54,9 @@ a production build, run npm run build and serve dist/ over HTTPS or localhost.
   Settings include themes and tab width.
 - To customize the theme, create `.memo/theme.css` in the vault and turn on **Load .memo/theme.css** in Settings. Refocus the app to pick up changes.
 - Right-click sidebar files and folders to rename, move, or copy their paths. Folder menus also let you create notes and subfolders directly inside.
+- Drag tabs to reorder them, move them between tab bars, or drop them at an editor edge to split left, right, above, or below. Click another group to switch editing to it.
+- The calendar button opens today’s Daily Note at `Daily/YYYY-MM-DD.md` by default. Set the folder or assign a shortcut in Settings.
+- The title bar toggles the outline. The vault remembers its visibility, tab order, and splits.
 
 ## Workspace preferences
 

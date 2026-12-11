@@ -14,6 +14,11 @@ Settings stores vault-relative destinations for new notes and image attachments.
 
 Attachment location can be the root, a specified vault folder, the current note folder, or a subfolder relative to the note.
 
+The calendar button or its configurable shortcut opens today's note, using the
+local calendar date and the filename `YYYY-MM-DD.md`. The daily folder defaults
+to `Daily`, is configurable per vault, and is created as needed. Opening a
+daily note again preserves its contents.
+
 Vault preferences and sidebar state are stored in .memo/settings.json.
 Memo seeds a missing settings file from legacy browser settings. An existing
 settings file takes precedence. Browser storage retains the folder handle
@@ -29,3 +34,5 @@ and whether the app should reopen it on launch.
 - [x] VAULT-004 Select attachment folder relative to the current note
 
 - [x] VAULT-005 Save preferences in the vault
+
+- [x] VAULT-006 Open today's Daily Note from a configurable folder

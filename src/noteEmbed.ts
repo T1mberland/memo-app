@@ -73,12 +73,12 @@ if (renderImage) {
   }
 }
 
-export function renderNoteEmbed(container: HTMLElement, text: string, path: string, heading: string, requestMeasure: () => void) {
+export function renderNoteEmbed(container: HTMLElement, text: string, path: string, heading: string, requestMeasure: () => void, openLabel = 'Open note') {
   container.innerHTML = markdown.render(text)
   const open = document.createElement('button')
   open.type = 'button'
   open.className = 'open-note-embed'
-  open.textContent = 'Open note'
+  open.textContent = openLabel
   open.title = path
   open.onclick = () => void openEmbeddedNote(path, heading).catch(tell)
   container.prepend(open)

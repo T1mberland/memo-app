@@ -307,6 +307,7 @@ try {
   await dk.click('.sidebar-header .icon-btn[title="New note"]')
   await dk.waitForSelector('.row.file.active:has-text("Untitled")')
 
+  await dk.waitForSelector('.cm-content:focus')
   const active = await dk.$$('.row.file.active')
   assert.equal(active.length, 2, 'the new note is listed under Recent and in the tree')
   // Faded rather than `visibility: hidden`, so they stay focusable and a keyboard
@@ -655,6 +656,7 @@ try {
 
   await lo.click('.sidebar-header .icon-btn[title="New note"]')
   await lo.waitForSelector('.row.file.active:has-text("Untitled")')
+  await lo.waitForSelector('.cm-content:focus')
   await lo.keyboard.type('# Local note\nbody')
   await lo.waitForSelector('[data-path="Local note.md"]')
 

@@ -57,7 +57,7 @@ export function EditorPanes({ narrow, sidebarHidden, status }: {
       ? <Pane id={panes.find((group) => active && group.tabs.includes(active))?.id ?? firstGroup}
         tabs={tabs} selected={active} active={active} sidebarHidden={sidebarHidden} narrow status={status} editorSlot={editorSlot} />
       : render(layout)}
-    {active && createPortal(<Suspense fallback={null}><Editor /></Suspense>, editorHost)}
+    {active && createPortal(<Suspense fallback={<div className="empty-state" role="status">Loading editor…</div>}><Editor /></Suspense>, editorHost)}
   </>
 }
 

@@ -532,6 +532,7 @@ export const useStore = create<Store>()((set, get) => {
         if (isNarrow()) set({ sidebarOpen: false })
         return
       }
+      void import('./Editor').catch(() => {})
       const draft = get().parkedDrafts.get(path)
       let text: string
       try {

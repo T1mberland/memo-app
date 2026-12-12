@@ -1,3 +1,5 @@
+import CalendarDay from 'reicon-react/icons/CalendarDay'
+import { TemplatePicker } from './TemplatePicker'
 import SidebarRight from 'reicon-react/icons/SidebarRight'
 import { NoteActions } from './NoteActions'
 import { useRef, useState } from 'react'
@@ -7,6 +9,8 @@ import { baseOf } from './vault'
 import { editorView } from './viewRef'
 
 export function NoteTitle({ path, showOutlineToggle }: { path: string; showOutlineToggle: boolean }) {
+  const calendarOpen = useStore((state) => state.calendarOpen)
+  const [templates, setTemplates] = useState(false)
   const outlineOpen = useStore((state) => state.outlineOpen)
   const toggleOutline = useStore((state) => state.toggleOutline)
   const title = baseOf(path).replace(/\.md$/i, '')
@@ -59,7 +63,11 @@ export function NoteTitle({ path, showOutlineToggle }: { path: string; showOutli
           cancelled.current = false
         }}
       />
-      {showOutlineToggle && !outlineOpen && <button type="button" className="icon-btn" title="Show outline"
+      <button type="button" className="link-btn" onClick={() => setTemplates(true)}>Insert template</button>
+      {templates && <TemplatePicker path={path} close={() => setTemplates(false)} />}
+      {showOutlineToggle && !calendarOpen && !outlineOpen && <button type="button" className="icon-btn"
+        title="Show calendar" aria-label="Show calendar" onClick={useStore.getState().toggleCalendar}><CalendarDay size={17} /></button>}
+      {showOutlineToggle && !outlineOpen && !calendarOpen && <button type="button" className="icon-btn" title="Show outline"
         aria-label="Show outline" aria-expanded={false} onClick={toggleOutline}>
         <SidebarRight size={17} />
       </button>}

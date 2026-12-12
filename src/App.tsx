@@ -1,3 +1,5 @@
+import CalendarDay from 'reicon-react/icons/CalendarDay'
+import { Calendar } from './Calendar'
 import { useVaultTheme } from './vaultTheme'
 import { hasUnsavedSettings } from './vaultSettings'
 import { keyChord, shortcut } from './preferences'
@@ -26,6 +28,7 @@ export default function App() {
   const settingsOpen = useStore((s) => s.settingsOpen)
   const theme = useStore((s) => s.theme)
   const narrow = useNarrow()
+  const calendarOpen = useStore((s) => s.calendarOpen)
   const outlineOpen = useStore((s) => s.outlineOpen)
   const customCss = useStore((s) => s.customCss)
   useVaultTheme(vault, customCss)
@@ -129,9 +132,11 @@ export default function App() {
             <SidebarLeft size={18} />
           </button>
         )}
+        {!activePath && !narrow && !calendarOpen && <button type="button" className="icon-btn calendar-toggle-empty"
+          title="Show calendar" aria-label="Show calendar" onClick={useStore.getState().toggleCalendar}><CalendarDay size={17} /></button>}
         <EditorPanes narrow={narrow} sidebarHidden={!sidebarOpen} status={<StatusBar />} />
       </main>
-      {activePath && outlineOpen && !narrow && <Outline />}
+      {!narrow && (calendarOpen ? <Calendar /> : activePath && outlineOpen && <Outline />)}
     </div>
   )
 }

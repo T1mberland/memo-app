@@ -17,7 +17,16 @@ Attachment location can be the root, a specified vault folder, the current note 
 The calendar button or its configurable shortcut opens today's note, using the
 local calendar date and the filename `YYYY-MM-DD.md`. The daily folder defaults
 to `Daily`, is configurable per vault, and is created as needed. Opening a
-daily note again preserves its contents.
+daily note again preserves its contents. The optional daily note template is
+applied on creation, using that note’s date. The right sidebar calendar opens
+or creates the daily note for any day and marks dates with existing notes.
+The vault remembers whether the calendar is open.
+
+Choose a Markdown file from the configured templates folder (default
+`Templates`) to insert it at the editor selection. Templates support
+`{{title}}`, `{{date}}`, `{{time}}`, optional date and time formats, and
+the Templater tags `<% tp.file.title %>` and `<% tp.date.now("YYYY-MM-DD") %>`.
+Template expansion treats all other content as text.
 
 Renaming or moving notes and folders inside Memo updates incoming wikilinks,
 note embeds, and Markdown links to local `.md` files. Relative Markdown links
@@ -48,3 +57,6 @@ reading the likely active note and loading the editor while scanning the file tr
 - [x] VAULT-007 Update note links on rename or move
 
 - [x] VAULT-008 Read the last note while restoring the file tree
+
+- [x] VAULT-009 Insert Markdown templates and initialize daily notes
+- [x] VAULT-010 Open daily notes from a right-sidebar calendar

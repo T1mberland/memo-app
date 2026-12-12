@@ -1,3 +1,4 @@
+import CalendarDay from 'reicon-react/icons/CalendarDay'
 import SidebarRight from 'reicon-react/icons/SidebarRight'
 import { startResize } from './resize'
 import { useStore } from './store'
@@ -20,10 +21,14 @@ export function Outline() {
       />
       <header className="outline-header">
         <div className="section-label">Outline</div>
-        <button type="button" className="icon-btn" title="Hide outline" aria-label="Hide outline"
-          aria-controls="note-outline" aria-expanded={true} onClick={toggleOutline}>
-          <SidebarRight size={17} />
-        </button>
+        <div className="outline-header-actions">
+          <button type="button" className="icon-btn" title="Show calendar" aria-label="Show calendar"
+            onClick={useStore.getState().toggleCalendar}><CalendarDay size={17} /></button>
+          <button type="button" className="icon-btn" title="Hide outline" aria-label="Hide outline"
+            aria-controls="note-outline" aria-expanded={true} onClick={toggleOutline}>
+            <SidebarRight size={17} />
+          </button>
+        </div>
       </header>
       {/* scrolling lives on the inner element: an overflow container would clip
           the resize strip that hangs outside the pane's left edge */}

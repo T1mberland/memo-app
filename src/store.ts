@@ -26,6 +26,7 @@ import { forgetSearchCache } from './search'
 import { isNarrow } from './layout'
 
 const TAB_LAYOUT = 'memo:tab-layout'
+const CALENDAR_OPEN = 'memo:calendar-open'
 const OUTLINE_OPEN = 'memo:outline-open'
 const PINNED_TABS = 'memo:pinned-tabs'
 const OPEN_TABS = 'memo:open-tabs'
@@ -166,6 +167,7 @@ function storedPreferences() {
     recents: storedStrings(RECENTS),
     sidebarOpen: vaultSettings.getItem(SIDEBAR_OPEN) !== '0',
     sidebarWidth: Number(vaultSettings.getItem(SIDEBAR_WIDTH)) || 240,
+    calendarOpen: vaultSettings.getItem(CALENDAR_OPEN) === 'true',
     outlineOpen: vaultSettings.getItem(OUTLINE_OPEN) !== 'false',
     outlineWidth: Number(vaultSettings.getItem(OUTLINE_WIDTH)) || 210,
     collapsedDirs: new Set(storedStrings(COLLAPSED)),
@@ -196,7 +198,9 @@ interface Store {
   tabs: string[]
   tabLayout: TabLayout
   dragTab: (path: string, group: string, before?: string, edge?: SplitEdge) => Promise<void>
-  openDailyNote: () => Promise<void>
+  calendarOpen: boolean
+  toggleCalendar: () => void
+  openDailyNote: (date?: Date) => Promise<void>
   outlineOpen: boolean
   toggleOutline: () => void
   pinnedTabs: string[]
@@ -594,18 +598,36 @@ export const useStore = create<Store>()((set, get) => {
       await get().openFile(path)
     },
 
-    openDailyNote: async () => {
+    openDailyNote: async (date = new Date()) => {
       const { vault } = get()
       if (!vault) return
-      const path = dailyNotePath()
+      const path = dailyNotePath(date)
       if (get().activePath === path) return get().openFile(path)
       const folder = dirOf(path)
-      if (folder) await vault.mkdir(folder)
-      await vault.ensureNote(path)
+      await navigator.locks.request('memo:daily:' + vault.name + '/' + path, async () => {
+        if (get().vault !== vault || await vault.exists(path)) return
+        const configured = vaultSettings.getItem('memo:daily-template')
+        let initial = ''
+        if (configured) {
+          const { renderTemplate, templatePath } = await import('./templates')
+          initial = renderTemplate((await vault.read(templatePath(configured))).text, path, date)
+        }
+        if (get().vault !== vault) return
+        if (folder) await vault.mkdir(folder)
+        if (await vault.exists(path)) return
+        await vault.ensureNote(path)
+        if (initial) await vault.write(path, initial, '')
+      })
       if (get().vault !== vault) return
       if (folder && get().collapsedDirs.has(folder)) get().toggleDir(folder)
       await get().refreshTree()
       if (get().vault === vault) await get().openFile(path)
+    },
+
+    toggleCalendar: () => {
+      const calendarOpen = !get().calendarOpen
+      vaultSettings.setItem(CALENDAR_OPEN, String(calendarOpen))
+      set({ calendarOpen })
     },
 
     toggleOutline: () => {

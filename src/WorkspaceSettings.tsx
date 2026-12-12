@@ -1,3 +1,4 @@
+import { templatePath } from './templates'
 import { vaultSettings, flushVaultSettings } from './vaultSettings'
 import { useState } from 'react'
 import { attachmentMode, attachmentModes, type AttachmentMode, folderPath, folderPreference, keyChord, shortcut, shortcutActions, defaultShortcuts, type ShortcutAction } from './preferences'
@@ -5,6 +6,8 @@ import { attachmentMode, attachmentModes, type AttachmentMode, folderPath, folde
 const actions = Object.keys(shortcutActions) as ShortcutAction[]
 
 export function WorkspaceSettings() {
+  const [templates, setTemplates] = useState(() => folderPreference('templates'))
+  const [dailyTemplate, setDailyTemplate] = useState(() => vaultSettings.getItem('memo:daily-template') ?? '')
   const [daily, setDaily] = useState(() => folderPreference('daily'))
   const [notes, setNotes] = useState(() => folderPreference('notes'))
   const [mode, setMode] = useState(attachmentMode)
@@ -19,15 +22,19 @@ export function WorkspaceSettings() {
     <form className="workspace-settings" onSubmit={async (event) => {
       event.preventDefault()
       try {
-        const paths = { daily: folderPath(daily), notes: folderPath(notes), images: mode === 'fixed' || mode === 'subfolder' ? folderPath(images) : folderPreference('images') }
+        const template = templatePath(dailyTemplate)
+        const paths = { templates: folderPath(templates), daily: folderPath(daily), notes: folderPath(notes), images: mode === 'fixed' || mode === 'subfolder' ? folderPath(images) : folderPreference('images') }
         if (mode === 'subfolder' && !paths.images) throw new Error('Enter an attachment subfolder.')
         const assigned = actions.map((action) => bindings[action]).filter(Boolean)
         if (new Set(assigned).size !== assigned.length) throw new Error('Assign each shortcut to one action.')
         if (assigned.includes('Mod+s')) throw new Error('Mod+s is reserved for saving the current note.')
         vaultSettings.setItem('memo:attachment-mode', mode)
-        for (const kind of ['notes', 'images', 'daily'] as const) vaultSettings.setItem('memo:folder:' + kind, paths[kind])
+        for (const kind of ['notes', 'images', 'daily', 'templates'] as const) vaultSettings.setItem('memo:folder:' + kind, paths[kind])
         for (const action of actions) vaultSettings.setItem('memo:shortcut:' + action, bindings[action])
+        vaultSettings.setItem('memo:daily-template', template)
         await flushVaultSettings()
+        setTemplates(paths.templates)
+        setDailyTemplate(template)
         setNotes(paths.notes)
         setDaily(paths.daily)
         setImages(paths.images)
@@ -43,6 +50,12 @@ export function WorkspaceSettings() {
       </label>
       <label>Daily notes folder
         <input className="text-input" value={daily} onChange={(event) => setDaily(event.target.value)} placeholder="Vault root" />
+      </label>
+      <label>Templates folder
+        <input className="text-input" value={templates} onChange={(event) => setTemplates(event.target.value)} placeholder="Vault root" />
+      </label>
+      <label>Daily note template
+        <input className="text-input" value={dailyTemplate} onChange={(event) => setDailyTemplate(event.target.value)} placeholder="Templates/Daily.md (optional)" />
       </label>
       <label>Image attachment location
         <select className="text-input" value={mode} onChange={(event) => setMode(event.target.value as AttachmentMode)}>

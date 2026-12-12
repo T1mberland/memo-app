@@ -1591,3 +1591,24 @@ dialog.settings-panel::backdrop {
   margin: 0.5rem 10px;
   color: var(--muted);
 }
+
+.outline-header-actions, .calendar-month { display: flex; align-items: center; }
+.calendar-content { padding: 8px; overflow: auto; }
+.calendar-month { justify-content: space-between; gap: 4px; margin-bottom: 8px; }
+.calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.calendar-days > span { color: var(--muted); font-size: 10px; }
+.calendar-day { position: relative; min-height: 27px; border-radius: 4px; }
+.calendar-day:hover, .calendar-day[aria-pressed="true"] { background: var(--active); }
+.calendar-day[aria-current="date"] { color: var(--accent); font-weight: 700; }
+.calendar-day[data-has-note]::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  inset-inline-start: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.calendar-today { display: block; margin: 10px auto 0; }
+.calendar-toggle-empty { position: absolute; top: 10px; right: 10px; z-index: 10; }

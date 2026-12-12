@@ -57,6 +57,8 @@ a production build, run npm run build and serve dist/ over HTTPS or localhost.
 - Renaming or moving notes and folders in Memo updates wikilinks, note embeds, and Markdown links to the affected notes. Memo reports links it could not update because of unsaved edits or disk conflicts.
 - Drag tabs to reorder them, move them between tab bars, or drop them at an editor edge to split left, right, above, or below. Click another group to switch editing to it.
 - The calendar button opens today’s Daily Note at `Daily/YYYY-MM-DD.md` by default. Set the folder or assign a shortcut in Settings.
+- Open the right-hand calendar to browse months and open daily notes by date. A dot marks an existing note.
+- Choose **Insert template** to insert Markdown from `Templates/`. Set **Daily note template** to initialize new daily notes. Templates support `{{title}}`, `{{date}}`, `{{time}}`, and basic Obsidian Templater tags.
 - Hide the outline from its own header and reopen it from the note title bar. The vault remembers its visibility, tab order, and splits.
 
 ## Workspace preferences

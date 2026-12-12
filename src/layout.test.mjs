@@ -1266,7 +1266,8 @@ try {
   const dailyTemplateBody = '# ' + calendarDate + '\nDate ' + calendarDate.replaceAll('-', '/') + '\n'
   assert.equal(await disk(lo, 'read', datedPath), dailyTemplateBody)
   assert.equal(await selectedDay.getAttribute('data-has-note'), 'true')
-  await lo.getByRole('button', { name: 'Insert template' }).click()
+  await lo.getByRole('button', { name: 'More note actions' }).click()
+  await lo.getByRole('menuitem', { name: 'Insert template' }).click()
   const picker = lo.getByRole('dialog', { name: 'Insert template' })
   await picker.getByRole('textbox', { name: 'Filter templates' }).fill('Entry')
   await picker.getByRole('button', { name: 'Entry', exact: true }).click()

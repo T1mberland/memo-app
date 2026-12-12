@@ -22,7 +22,7 @@ applied on creation, using that note’s date. The right sidebar calendar opens
 or creates the daily note for any day and marks dates with existing notes.
 The vault remembers whether the calendar is open.
 
-Choose a Markdown file from the configured templates folder (default
+From the note title’s actions menu, choose Insert template to pick a Markdown file from the configured templates folder (default
 `Templates`) to insert it at the editor selection. Templates support
 `{{title}}`, `{{date}}`, `{{time}}`, optional date and time formats, and
 the Templater tags `<% tp.file.title %>` and `<% tp.date.now("YYYY-MM-DD") %>`.

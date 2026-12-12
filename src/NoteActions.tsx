@@ -57,9 +57,10 @@ export interface TabMenuPosition {
   origin: HTMLElement
 }
 
-export function NoteActions({ path, rename, context, dismiss, explorer }: {
+export function NoteActions({ path, rename, context, dismiss, explorer, insertTemplate }: {
   path: string
   rename: () => void
+  insertTemplate?: () => void
   context?: TabMenuPosition
   dismiss?: () => void
   explorer?: 'file' | 'dir'
@@ -141,6 +142,7 @@ export function NoteActions({ path, rename, context, dismiss, explorer }: {
         {!folder && tabOpen && <button className="menu-item" role="menuitem" onClick={() => action(() => useStore.getState().toggleTabPin(path))}>
           {tabPinned ? 'Unpin tab' : 'Pin tab'}
         </button>}
+        {insertTemplate && <button className="menu-item" role="menuitem" onClick={() => action(insertTemplate)}>Insert template</button>}
         <button className="menu-item" role="menuitem" onClick={() => action(rename)}>{folder ? 'Rename folder' : 'Rename note'}</button>
         <button className="menu-item" role="menuitem" onClick={() => action(() => setMoving(true), true)}>Move to folder…</button>
         <button className="menu-item" role="menuitem" onClick={() => action(() => copy(path))}>Copy vault-relative path</button>

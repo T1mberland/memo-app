@@ -63,7 +63,6 @@ export function NoteTitle({ path, showOutlineToggle }: { path: string; showOutli
           cancelled.current = false
         }}
       />
-      <button type="button" className="link-btn" onClick={() => setTemplates(true)}>Insert template</button>
       {templates && <TemplatePicker path={path} close={() => setTemplates(false)} />}
       {showOutlineToggle && !calendarOpen && !outlineOpen && <button type="button" className="icon-btn"
         title="Show calendar" aria-label="Show calendar" onClick={useStore.getState().toggleCalendar}><CalendarDay size={17} /></button>}
@@ -71,7 +70,7 @@ export function NoteTitle({ path, showOutlineToggle }: { path: string; showOutli
         aria-label="Show outline" aria-expanded={false} onClick={toggleOutline}>
         <SidebarRight size={17} />
       </button>}
-      <NoteActions path={path} rename={() => {
+      <NoteActions path={path} insertTemplate={() => setTemplates(true)} rename={() => {
         input.current?.focus()
         input.current?.select()
       }} />

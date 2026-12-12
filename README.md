@@ -37,7 +37,7 @@ Vite が表示する localhost のアドレスを開き、**Open folder** を選
 - タブをドラッグして並べ替えられます。エディタの左・右・上・下の端にドロップすると分割し、別グループのタブバーにドロップすると移動します。表示中の別グループをクリックすると編集対象が切り替わります。
 - 左上のカレンダーボタンで今日の Daily Note を開きます。既定の保存先は `Daily/YYYY-MM-DD.md` で、フォルダとショートカットは設定で変更できます。
 - 右パネルのカレンダーで月を切り替え、日付を選ぶとその日の Daily Note を開けます。ノートがある日には点が付きます。
-- `Templates/` の Markdown は **Insert template** で挿入できます。設定の **Daily note template** を指定すると新規 Daily Note に適用します。`{{title}}`、`{{date}}`、`{{time}}` と一部の Obsidian Templater タグを使えます。
+- `Templates/` の Markdown はノートの **⋯ → Insert template** で挿入できます。設定の **Daily note template** を指定すると新規 Daily Note に適用します。`{{title}}`、`{{date}}`、`{{time}}` と一部の Obsidian Templater タグを使えます。
 - アウトラインはパネル右上のボタンで閉じ、ノートタイトル横のボタンで開き直せます。タブの順序、分割、アウトラインの表示状態は Vault に保存されます。
 
 ## vault の設定

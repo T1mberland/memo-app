@@ -29,7 +29,8 @@ whose text changes.
 Vault preferences and sidebar state are stored in .memo/settings.json.
 Memo seeds a missing settings file from legacy browser settings. An existing
 settings file takes precedence. Browser storage retains the folder handle
-and whether the app should reopen it on launch.
+and whether the app should reopen it on launch. When restoring tabs, Memo starts
+reading the likely active note and loading the editor while scanning the file tree.
 
 # Tasks
 
@@ -45,3 +46,5 @@ and whether the app should reopen it on launch.
 - [x] VAULT-006 Open today's Daily Note from a configurable folder
 
 - [x] VAULT-007 Update note links on rename or move
+
+- [x] VAULT-008 Read the last note while restoring the file tree

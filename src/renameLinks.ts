@@ -1,27 +1,12 @@
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { mathSyntax } from './mathSyntax'
-import { baseOf, dirOf, join, type TreeNode } from './vault'
+import { baseOf, dirOf, join, normalizeVaultPath } from './vault'
 
 const parser = markdown({ base: markdownLanguage, extensions: mathSyntax }).language.parser
 const wiki = /!?\[\[([^[\]|#\r\n]+)(?:#[^[\]|\r\n]*)?(?:\|[^[\]\r\n]*)?\]\]/g
 const ignored = new Set(['FencedCode', 'CodeBlock', 'InlineCode', 'HTMLBlock', 'CommentBlock', 'Comment', 'InlineMath', 'DisplayMath'])
 const withoutExtension = (path: string) => path.replace(/\.md$/i, '')
 const nameKey = (path: string) => withoutExtension(baseOf(path)).toLowerCase()
-
-export function normalizeVaultPath(path: string) {
-  const parts: string[] = []
-  for (const part of path.split('/')) {
-    if (part === '..') {
-      if (!parts.length) return null
-      parts.pop()
-    } else if (part && part !== '.') parts.push(part)
-  }
-  return parts.join('/')
-}
-
-export function notePaths(tree: TreeNode[]): string[] {
-  return tree.flatMap((entry) => entry.kind === 'file' ? [entry.path] : notePaths(entry.children ?? []))
-}
 
 export function movedPath(path: string, from: string, to: string) {
   return path === from || path.startsWith(from + '/') ? to + path.slice(from.length) : path

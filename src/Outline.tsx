@@ -1,8 +1,7 @@
 import SidebarRight from 'reicon-react/icons/SidebarRight'
-import { EditorView } from '@codemirror/view'
 import { startResize } from './resize'
 import { useStore } from './store'
-import { editorView } from './viewRef'
+import { jumpEditorToLine } from './viewRef'
 
 export function Outline() {
   const toggleOutline = useStore((s) => s.toggleOutline)
@@ -36,7 +35,7 @@ export function Outline() {
             className={`outline-item${h.line === outlineActive ? ' active' : ''}`}
             style={{ paddingLeft: `${10 + (h.level - 1) * 12}px` }}
             title={h.text}
-            onClick={() => jumpToLine(h.line)}
+            onClick={() => jumpEditorToLine(h.line)}
           >
             {h.text}
           </div>
@@ -44,15 +43,4 @@ export function Outline() {
       </div>
     </aside>
   )
-}
-
-function jumpToLine(n: number) {
-  const view = editorView
-  if (!view) return
-  const line = view.state.doc.line(Math.min(n, view.state.doc.lines))
-  view.dispatch({
-    selection: { anchor: line.from },
-    effects: EditorView.scrollIntoView(line.from, { y: 'start', yMargin: 80 }),
-  })
-  view.focus()
 }

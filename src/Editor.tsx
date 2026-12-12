@@ -131,7 +131,14 @@ export function Editor() {
       parent: containerRef.current!,
     })
     viewRef.current = view
-    setEditorView(view)
+    setEditorView(view, (number) => {
+      const line = view.state.doc.line(Math.min(number, view.state.doc.lines))
+      view.dispatch({
+        selection: { anchor: line.from },
+        effects: EditorView.scrollIntoView(line.from, { y: 'start', yMargin: 80 }),
+      })
+      view.focus()
+    })
     let disposed = false
     let installed = false
     let runtime: typeof import('./vimMode') | undefined

@@ -1,4 +1,3 @@
-import { linkRewriter, normalizeVaultPath, notePaths } from './renameLinks'
 import { emptyLayout, groups, mapTabs, moveTab, restoreLayout, syncTabs, type SplitEdge, type TabLayout } from './tabLayout'
 import { vaultSettings, loadVaultSettings, flushVaultSettings } from './vaultSettings'
 import { dailyNotePath, folderPreference } from './preferences'
@@ -11,6 +10,8 @@ import {
   LocalVault,
   DiskChanged,
   moveVia,
+  normalizeVaultPath,
+  noteFiles,
   pickVault,
   renamedPath,
   requestVaultPermission,
@@ -241,7 +242,7 @@ interface Store {
   reopenVault: () => Promise<void>
   closeVault: () => Promise<void>
   refreshTree: () => Promise<void>
-  openFile: (path: string) => Promise<void>
+  openFile: (path: string, prefetched?: { text: string }) => Promise<void>
   onEdit: (text: string) => void
   saveNow: (autoTitle?: boolean) => Promise<void>
   createFile: (dirPath?: string) => Promise<void>
@@ -276,25 +277,26 @@ export const useStore = create<Store>()((set, get) => {
     assetCache.clear() // object URLs from a previous vault would serve the wrong files
     forgetSearchCache()
     set({ vault, pendingVault: null, vaultName: vault.name, ...storedPreferences() })
-    await get().refreshTree()
-    if (get().vault !== vault) return
-    const paths = new Set<string>()
-    function collect(nodes: TreeNode[]) {
-      for (const node of nodes) {
-        if (node.kind === 'file') paths.add(node.path)
-        else collect(node.children ?? [])
-      }
-    }
-    collect(get().tree)
+    const initialRequest = openRequest
     const last = vaultSettings.getItem(LAST_FILE)
-    const pinnedTabs = [...new Set(storedStrings(PINNED_TABS).filter((path) => paths.has(path)))]
+    const pinned = storedStrings(PINNED_TABS)
     const remembered = vaultSettings.getItem(OPEN_TABS) === null && last ? [last] : storedStrings(OPEN_TABS)
-    const tabs = get().restoreTabs
-      ? [...new Set([...remembered.filter((path) => paths.has(path)), ...pinnedTabs])]
-      : pinnedTabs
-    set({ tabs, pinnedTabs, tabLayout: syncTabs(restoreLayout(vaultSettings.getItem(TAB_LAYOUT)), tabs, last) })
+    const candidates = get().restoreTabs ? [...new Set([...remembered, ...pinned])] : [...new Set(pinned)]
+    const first = last && candidates.includes(last) ? last : candidates[0]
+    const firstRead = first ? vault.read(first).catch(() => undefined) : undefined
+    if (first) void import('./Editor').catch(() => {})
+
+    await get().refreshTree()
+    if (get().vault !== vault || openRequest !== initialRequest) return
+    const files = new Map(Array.from(noteFiles(get().tree), (file) => [file.path, file.mtime]))
+    const tabs = candidates.filter((path) => files.has(path))
+    const pinnedTabs = [...new Set(pinned.filter((path) => files.has(path)))]
     const active = last && tabs.includes(last) ? last : tabs[0]
-    if (active) await get().openFile(active).catch(() => vaultSettings.removeItem(LAST_FILE))
+    const snapshot = active && active === first ? await firstRead : undefined
+    const prefetched = snapshot && files.get(active) === snapshot.mtime ? snapshot : undefined
+    if (get().vault !== vault || openRequest !== initialRequest) return
+    set({ tabs, pinnedTabs, tabLayout: syncTabs(restoreLayout(vaultSettings.getItem(TAB_LAYOUT)), tabs, last) })
+    if (active) await get().openFile(active, prefetched).catch(() => vaultSettings.removeItem(LAST_FILE))
   }
 
   let movingLinks = Promise.resolve()
@@ -309,7 +311,8 @@ export const useStore = create<Store>()((set, get) => {
       try {
         await get().refreshTree()
         if (get().vault !== vault) return destination
-        const paths = notePaths(get().tree)
+        const paths = Array.from(noteFiles(get().tree), (file) => file.path)
+        const { linkRewriter } = await import('./renameLinks')
         const rewrite = linkRewriter(paths, from, destination)
         async function update(path: string) {
           try {
@@ -515,12 +518,13 @@ export const useStore = create<Store>()((set, get) => {
       const { vault } = get()
       if (!vault) return
       const scan = await vault.walk()
+      if (get().vault !== vault) return
       mdIndex = scan.mdIndex
       assetIndex = scan.assetIndex
       set({ tree: scan.tree })
     },
 
-    openFile: async (path) => {
+    openFile: async (path, prefetched) => {
       const { vault, activePath } = get()
       if (!vault) return
       const request = ++openRequest
@@ -531,7 +535,7 @@ export const useStore = create<Store>()((set, get) => {
       const draft = get().parkedDrafts.get(path)
       let text: string
       try {
-        text = draft?.text ?? (await vault.read(path)).text
+        text = draft?.text ?? prefetched?.text ?? (await vault.read(path)).text
       } catch (err) {
         if (request === openRequest && err instanceof DOMException && err.name === 'NotFoundError' &&
             get().tabs.includes(path)) {

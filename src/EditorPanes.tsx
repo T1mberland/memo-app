@@ -1,13 +1,13 @@
 import { createPortal } from 'react-dom'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { tell } from './dialog'
-import { Editor } from './Editor'
-import { renderNoteEmbed } from './noteEmbed'
 import { NoteTitle } from './NoteTitle'
 import { useStore } from './store'
 import { groups, syncTabs, type SplitEdge, type TabLayout } from './tabLayout'
 import { Tabs, tabDragType } from './Tabs'
 import { baseOf } from './vault'
+
+const Editor = lazy(() => import('./Editor').then(({ Editor }) => ({ default: Editor })))
 
 function dropEdge(event: DragEvent, pane: HTMLElement): SplitEdge | null {
   const rect = pane.getBoundingClientRect()
@@ -57,7 +57,7 @@ export function EditorPanes({ narrow, sidebarHidden, status }: {
       ? <Pane id={panes.find((group) => active && group.tabs.includes(active))?.id ?? firstGroup}
         tabs={tabs} selected={active} active={active} sidebarHidden={sidebarHidden} narrow status={status} editorSlot={editorSlot} />
       : render(layout)}
-    {active && createPortal(<Editor />, editorHost)}
+    {active && createPortal(<Suspense fallback={null}><Editor /></Suspense>, editorHost)}
   </>
 }
 
@@ -143,7 +143,7 @@ function PanePreview({ path }: { path: string }) {
       const id = ++request
       setError(false)
       const read = draft ? Promise.resolve(draft.text) : vault.read(path).then((result) => result.text)
-      void read.then((text) => {
+      void Promise.all([read, import('./noteEmbed')]).then(([text, { renderNoteEmbed }]) => {
         if (id === request) renderNoteEmbed(host, text, path, '', () => {}, 'Edit note')
       }).catch(() => {
         if (id === request) setError(true)

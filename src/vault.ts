@@ -406,3 +406,21 @@ export function renamedPath(path: string, newName: string, kind: 'file' | 'dir')
   const name = kind === 'file' && !newName.endsWith('.md') ? `${newName}.md` : newName
   return join(dirOf(path), name)
 }
+
+export function normalizeVaultPath(path: string) {
+  const parts: string[] = []
+  for (const part of path.split('/')) {
+    if (part === '..') {
+      if (!parts.length) return null
+      parts.pop()
+    } else if (part && part !== '.') parts.push(part)
+  }
+  return parts.join('/')
+}
+
+export function* noteFiles(tree: TreeNode[]): Generator<TreeNode> {
+  for (const entry of tree) {
+    if (entry.kind === 'file') yield entry
+    else if (entry.children) yield* noteFiles(entry.children)
+  }
+}

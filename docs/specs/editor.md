@@ -22,7 +22,7 @@ Vaults can opt into a custom theme from `.memo/theme.css` in Settings. The style
 
 KaTeX renders inline math with dollar or parenthesis delimiters and display math
 with double-dollar or bracket delimiters. Code stays literal, the cursor reveals
-math source, and the renderer loads on the first formula. Copy AI context
+math source, and the renderer loads when a formula or rendered Markdown preview needs it. The welcome screen loads without the editor or preview renderer. Copy AI context
 includes a vault-relative path, line range, enclosing heading, and selection.
 
 Vim mode can be enabled in Settings. It adds a mode and Ex command panel,
@@ -114,3 +114,5 @@ Right-click a tab to open the same menu for that note. The note title menu offer
 - [x] EDIT-025 Toggle the outline
 
 - [x] EDIT-026 Handle system clipboard paste with Vim
+
+- [x] EDIT-027 Defer editor and preview code until needed

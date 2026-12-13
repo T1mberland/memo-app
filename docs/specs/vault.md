@@ -26,6 +26,10 @@ From the note title’s actions menu, choose Insert template to pick a Markdown 
 `Templates`) to insert it at the editor selection. Templates support
 `{{title}}`, `{{date}}`, `{{time}}`, optional date and time formats, and
 the Templater tags `<% tp.file.title %>` and `<% tp.date.now("YYYY-MM-DD") %>`.
+The date tag accepts a signed integer day offset, such as
+`<% tp.date.now("YYYY-MM-DD", -1) %>`. In daily notes the offset is relative
+to the note’s date. Bare date wikilinks from a daily note open or create the
+linked daily note in the configured folder.
 Template expansion treats all other content as text.
 
 Renaming or moving notes and folders inside Memo updates incoming wikilinks,
@@ -60,3 +64,5 @@ reading the likely active note and loading the editor while scanning the file tr
 
 - [x] VAULT-009 Insert Markdown templates and initialize daily notes
 - [x] VAULT-010 Open daily notes from a right-sidebar calendar
+
+- [x] VAULT-011 Support relative day offsets in Templater date tags

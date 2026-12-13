@@ -73,3 +73,13 @@ export function dateKey(date = new Date()) {
 export function dailyNotePath(date = new Date()) {
   return [folderPath(folderPreference('daily')), dateKey(date) + '.md'].filter(Boolean).join('/')
 }
+
+
+export function parseDateKey(key: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return null
+  const [year, month, day] = key.split('-').map(Number)
+  const date = new Date(0)
+  date.setFullYear(year, month - 1, day)
+  date.setHours(12, 0, 0, 0)
+  return dateKey(date) === key ? date : null
+}

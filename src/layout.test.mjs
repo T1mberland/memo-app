@@ -1246,7 +1246,7 @@ try {
   await lo.locator('.editor-split.vertical').waitFor({ state: 'detached' })
   assert.equal(await lo.locator('.editor-pane').count(), 2, 'closing the last tab collapses its group')
 
-  await disk(lo, 'write', 'Templates/Daily.md', '# {{title}}\nDate <% tp.date.now("YYYY/MM/DD") %>\n')
+  await disk(lo, 'write', 'Templates/Daily.md', '# {{title}}\nDate <% tp.date.now("YYYY/MM/DD") %>\n<< [[<% tp.date.now("YYYY-MM-DD", -1) %>]] | [[<% tp.date.now("YYYY-MM-DD", 1) %>]] >>\n')
   await disk(lo, 'write', 'Templates/Entry.md', '\nEntry for {{date}}')
   await lo.evaluate(() => window.dispatchEvent(new Event('focus')))
   await lo.click('.sidebar-header [title="Settings"]')
@@ -1258,12 +1258,17 @@ try {
   await lo.getByRole('button', { name: 'Show calendar' }).click()
   const calendar = lo.getByRole('complementary', { name: 'Calendar' })
   await calendar.getByRole('button', { name: 'Previous month' }).click()
-  const calendarDate = await calendar.locator('[data-date]').nth(14).getAttribute('data-date')
+  const calendarDate = await calendar.locator('[data-date]').first().getAttribute('data-date')
   const selectedDay = calendar.locator('[data-date="' + calendarDate + '"]')
   await selectedDay.click()
   const datedPath = 'Journal/Day/' + calendarDate + '.md'
   await pane(datedPath).locator('.cm-content').waitFor()
-  const dailyTemplateBody = '# ' + calendarDate + '\nDate ' + calendarDate.replaceAll('-', '/') + '\n'
+  const [previousDate, nextDate] = await lo.evaluate((key) => {
+    const [year, month, day] = key.split('-').map(Number)
+    return [-1, 1].map((offset) => new Date(Date.UTC(year, month - 1, day + offset)).toISOString().slice(0, 10))
+  }, calendarDate)
+  const dailyTemplateBody = '# ' + calendarDate + '\nDate ' + calendarDate.replaceAll('-', '/') + '\n' +
+    '<< [[' + previousDate + ']] | [[' + nextDate + ']] >>\n'
   assert.equal(await disk(lo, 'read', datedPath), dailyTemplateBody)
   assert.equal(await selectedDay.getAttribute('data-has-note'), 'true')
   await lo.getByRole('button', { name: 'More note actions' }).click()
@@ -1277,6 +1282,11 @@ try {
     'template inserts date variables into the active note')
   await selectedDay.click()
   assert.match(await disk(lo, 'read', datedPath), /Entry for/)
+  await pane(datedPath).locator('.cm-wikilink').filter({ hasText: previousDate }).click()
+  const previousPath = 'Journal/Day/' + previousDate + '.md'
+  await pane(previousPath).locator('.cm-content').waitFor()
+  assert.match(await disk(lo, 'read', previousPath), new RegExp('^# ' + previousDate))
+  assert.equal(await disk(lo, 'exists', previousDate + '.md'), false)
   await calendar.getByRole('button', { name: 'Hide calendar' }).click()
   await calendar.waitFor({ state: 'detached' })
 

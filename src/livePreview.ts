@@ -1,3 +1,4 @@
+import { tell } from './dialog'
 import { copyCodeButton } from './copyCode'
 import { mathDecoration, renderMath } from './mathPreview'
 // Live preview: markdown renders styled with syntax marks hidden; the element
@@ -133,7 +134,7 @@ class WikilinkWidget extends WidgetType {
     el.textContent = this.display
     el.onmousedown = (e) => {
       e.preventDefault()
-      void openWikilink(this.target)
+      void openWikilink(this.target).catch(tell)
     }
     return el
   }

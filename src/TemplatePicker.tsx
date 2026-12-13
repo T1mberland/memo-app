@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { tell } from './dialog'
-import { folderPreference } from './preferences'
+import { folderPreference, parseDateKey } from './preferences'
 import { useStore } from './store'
 import { renderTemplate } from './templates'
-import { noteFiles } from './vault'
+import { baseOf, noteFiles } from './vault'
 import { editorView } from './viewRef'
 
 export function TemplatePicker({ path, close }: { path: string; close: () => void }) {
@@ -33,8 +33,7 @@ export function TemplatePicker({ path, close }: { path: string; close: () => voi
           view.state.doc !== document || !view.state.selection.eq(selection)) {
         throw new Error('The note changed while the template was loading.')
       }
-      const day = /(?:^|\/)(\d{4})-(\d{2})-(\d{2})\.md$/.exec(path)
-      const date = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date()
+      const date = parseDateKey(baseOf(path).slice(0, -3)) ?? new Date()
       view.dispatch(view.state.replaceSelection(renderTemplate(text, path, date)))
       dialog.current?.close()
       close()

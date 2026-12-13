@@ -1,6 +1,6 @@
 import { emptyLayout, groups, mapTabs, moveTab, restoreLayout, syncTabs, type SplitEdge, type TabLayout } from './tabLayout'
 import { vaultSettings, loadVaultSettings, flushVaultSettings } from './vaultSettings'
-import { dailyNotePath, folderPreference } from './preferences'
+import { dailyNotePath, folderPreference, parseDateKey } from './preferences'
 import { defaultVimMappings, parseVimMappings } from './vimMappings'
 import { create } from 'zustand'
 import {
@@ -1075,6 +1075,12 @@ export async function openWikilink(target: string): Promise<void> {
   const s = useStore.getState()
   if (!s.vault) return
   const name = target.trim()
+  const date = parseDateKey(name)
+  const activeDate = s.activePath && parseDateKey(baseOf(s.activePath).slice(0, -3))
+  if (date && activeDate && s.activePath === dailyNotePath(activeDate)) {
+    await s.openDailyNote(date)
+    return
+  }
   const root = name.replace(/^\//, '')
   const direct = root.toLowerCase().endsWith('.md') ? root : `${root}.md`
   try {

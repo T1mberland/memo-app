@@ -1617,3 +1617,16 @@ dialog.settings-panel::backdrop {
 .calendar-vault { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 select.calendar-vault { width: 100%; }
 .tab-vault { color: var(--muted); }
+
+.note-stack-tabs { min-height: 34px; background: var(--sidebar-bg); }
+.tab-stack-count {
+  margin-inline-start: 0.5em;
+  padding-inline: 0.4em;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 0.75em;
+}
+.note-tab[data-stack-target] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}

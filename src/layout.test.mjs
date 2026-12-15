@@ -1386,6 +1386,27 @@ try {
   await waitFor(() => workspace.locator('.cm-content').textContent(), (text) => text === 'Primary text',
     'both vaults keep their tabs open')
   await secondaryFile.click()
+  const topTabs = workspace.getByRole('navigation', { name: 'Open notes', exact: true })
+  await topTabs.locator('.note-tab[data-tab="' + secondaryRoot + '/Shared.md"]').dragTo(
+    topTabs.locator('.note-tab[data-tab="Shared.md"]'))
+  const stackRow = workspace.getByRole('navigation', { name: 'Tabs in active stack' })
+  await stackRow.waitFor()
+  assert.equal(await topTabs.locator('.note-tab').count(), 1)
+  assert.equal(await stackRow.locator('.note-tab').count(), 2)
+  await stackRow.locator('.note-tab-name[title="Shared.md"]').click()
+  await waitFor(() => workspace.locator('.cm-content').textContent(), (text) => text === 'Primary text',
+    'the second row switches between stacked tabs')
+  await waitFor(() => readSetting(workspace, 'memo:tab-layout'),
+    (value) => JSON.parse(value).stacks?.[0]?.selected === 'Shared.md', 'tab stack is saved')
+  await workspace.reload()
+  await stackRow.locator('.note-tab-name[title="Shared.md"][aria-current="page"]').waitFor()
+  await stackRow.locator('.note-tab-name[title="Second vault/Shared.md"]').click({ button: 'right' })
+  await workspace.getByRole('menuitem', { name: 'Remove from stack' }).click()
+  await stackRow.waitFor({ state: 'detached' })
+  assert.equal(await topTabs.locator('.note-tab').count(), 2)
+  await secondaryFile.click()
+  await waitFor(() => workspace.locator('.cm-content').textContent(), (text) => text === 'Secondary text',
+    'unstacking keeps both notes open')
   await workspace.getByRole('button', { name: 'Open today’s daily note' }).click()
   const today = await workspace.evaluate(() => {
     const date = new Date()

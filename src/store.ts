@@ -1,4 +1,4 @@
-import { emptyLayout, groups, mapTabs, moveTab, restoreLayout, syncTabs, type SplitEdge, type TabLayout } from './tabLayout'
+import { emptyLayout, groups, mapTabs, moveTab, restoreLayout, stackTab, syncTabs, unstackTab, type SplitEdge, type TabLayout } from './tabLayout'
 import { vaultSettings, loadVaultSettings, flushVaultSettings } from './vaultSettings'
 import { dailyNotePath, folderPreference, parseDateKey } from './preferences'
 import { defaultVimMappings, parseVimMappings } from './vimMappings'
@@ -199,6 +199,8 @@ interface Store {
   activePath: string | null
   tabs: string[]
   tabLayout: TabLayout
+  stackTabs: (path: string, anchor: string, before?: string) => Promise<void>
+  unstackTab: (path: string) => void
   dragTab: (path: string, group: string, before?: string, edge?: SplitEdge) => Promise<void>
   calendarOpen: boolean
   toggleCalendar: () => void
@@ -629,6 +631,17 @@ export const useStore = create<Store>()((set, get) => {
         sidebarOpen: isNarrow() ? false : current.sidebarOpen,
       })
     },
+
+    stackTabs: async (path, anchor, before) => {
+      const { tabLayout, tabs, activePath } = get()
+      const layout = syncTabs(tabLayout, tabs, activePath)
+      const next = stackTab(layout, path, anchor, before)
+      if (next === layout) return
+      set({ tabLayout: next, tabs: groups(next).flatMap((pane) => pane.tabs) })
+      await get().openFile(path)
+    },
+
+    unstackTab: (path) => set({ tabLayout: unstackTab(get().tabLayout, path) }),
 
     dragTab: async (path, group, before, edge) => {
       const { tabLayout, tabs, activePath } = get()

@@ -16,6 +16,7 @@ a production build, run npm run build and serve dist/ over HTTPS or localhost.
 
 ## Math and agent workflows
 
+- Drop a tab onto another tab’s center to stack them. The active stack opens a second tab row. Right-click a tab to remove it from its stack.
 - Use **Add vault folder** to open several vaults together. New notes and Daily Notes default to the active note’s vault, or the primary vault when no note is open. The calendar can target any open vault.
 - Inline math accepts $…$ and \(…\). Display math accepts $$…$$ and \[…\].
   Move the cursor into the formula to edit its source. KaTeX loads on demand.

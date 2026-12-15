@@ -58,10 +58,11 @@ export interface TabMenuPosition {
   origin: HTMLElement
 }
 
-export function NoteActions({ path, rename, context, dismiss, explorer, insertTemplate }: {
+export function NoteActions({ path, rename, context, dismiss, explorer, insertTemplate, tabStackAction }: {
   path: string
   rename: () => void
   insertTemplate?: () => void
+  tabStackAction?: { label: string; run: () => void }
   context?: TabMenuPosition
   dismiss?: () => void
   explorer?: 'file' | 'dir'
@@ -143,6 +144,7 @@ export function NoteActions({ path, rename, context, dismiss, explorer, insertTe
         {!folder && tabOpen && <button className="menu-item" role="menuitem" onClick={() => action(() => useStore.getState().toggleTabPin(path))}>
           {tabPinned ? 'Unpin tab' : 'Pin tab'}
         </button>}
+        {tabStackAction && <button className="menu-item" role="menuitem" onClick={() => action(tabStackAction.run)}>{tabStackAction.label}</button>}
         {insertTemplate && <button className="menu-item" role="menuitem" onClick={() => action(insertTemplate)}>Insert template</button>}
         <button className="menu-item" role="menuitem" onClick={() => action(rename)}>{folder ? 'Rename folder' : 'Rename note'}</button>
         <button className="menu-item" role="menuitem" onClick={() => action(() => setMoving(true), true)}>Move to folder…</button>

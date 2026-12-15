@@ -1,7 +1,7 @@
 import PinTack from 'reicon-react/icons/PinTack'
 import { useEffect, useRef, useState, useCallback, type DragEvent } from 'react'
 import { useStore } from './store'
-import { baseOf } from './vault'
+import { baseOf, localPath, vaultRoot } from './vault'
 import { NoteActions, type TabMenuPosition } from './NoteActions'
 import { tell } from './dialog'
 
@@ -14,6 +14,7 @@ export function Tabs({ group, tabs, selected, sidebarHidden, draggable }: {
   sidebarHidden: boolean
   draggable: boolean
 }) {
+  const tree = useStore((s) => s.tree)
   const pinnedTabs = useStore((s) => s.pinnedTabs)
   const active = useStore((s) => s.activePath)
   const dirty = useStore((s) => s.dirty)
@@ -57,6 +58,9 @@ export function Tabs({ group, tabs, selected, sidebarHidden, draggable }: {
         void useStore.getState().dragTab(path, group, insertion(event)).catch(tell)
       }}>
       {tabs.map((path) => {
+        const root = vaultRoot(path)
+        const vaultName = root && tree.find((node) => node.path === root)?.name
+        const label = vaultName ? vaultName + '/' + localPath(path) : path
         const isSelected = path === selected
         const unsaved = path === active ? dirty : parked.has(path)
         return (
@@ -80,12 +84,12 @@ export function Tabs({ group, tabs, selected, sidebarHidden, draggable }: {
             <button
               ref={isSelected ? activeButton : undefined}
               className="note-tab-name"
-              title={path}
+              title={label}
               aria-current={isSelected ? 'page' : undefined}
               onClick={() => void useStore.getState().openFile(path).catch(tell)}
             >
               {pinnedTabs.includes(path) && <span className="note-tab-pin" title="Pinned tab"><PinTack size={12} /></span>}
-              {baseOf(path).replace(/\.md$/, '')}
+              {baseOf(path).replace(/\.md$/, '')}{vaultName && <small className="tab-vault"> · {vaultName}</small>}
               {unsaved && <span className="note-tab-dirty" aria-label="Unsaved changes">•</span>}
             </button>
             <button

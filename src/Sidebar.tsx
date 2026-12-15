@@ -1,3 +1,4 @@
+import { vaultRoot } from './vault'
 import CalendarDay from 'reicon-react/icons/CalendarDay'
 import { NoteActions, type TabMenuPosition } from './NoteActions'
 import { vaultSettings } from './vaultSettings'
@@ -143,6 +144,7 @@ export function Sidebar({ closing }: { closing?: boolean }) {
           <SidebarLeft size={16} />
         </button>
       </div>
+      <button type="button" className="link-btn add-vault" onClick={() => void useStore.getState().addVault().catch(tell)}>Add vault folder</button>
       <div className="search-box">
         <SearchIcon size={14} aria-hidden="true" />
         <input
@@ -189,6 +191,7 @@ export function Sidebar({ closing }: { closing?: boolean }) {
           const path = row?.dataset.contextPath ?? row?.dataset.path
           const kind = row?.dataset.kind
           if (!row || !path || (kind !== 'dir' && kind !== 'file')) return
+          if (vaultRoot(path) === path) return
           event.preventDefault()
           const rect = row.getBoundingClientRect()
           setContext({
@@ -229,6 +232,8 @@ function Tree({
   recentShown: string[]
   pinnedShown: string[]
 }) {
+  const vaultName = useStore((s) => s.vaultName)
+  const mounts = sorted.filter((node) => vaultRoot(node.path) === node.path)
   const baseName = (path: string) => path.split('/').pop()!.replace(/\.md$/, '')
   return (
     <>
@@ -247,7 +252,9 @@ function Tree({
         </Section>
       )}
       <Section title="Notes">
-        {sorted.map((node) => <Node key={node.path} node={node} depth={0} />)}
+        {mounts.length > 0 && <div className="section-label">{vaultName}</div>}
+        {sorted.filter((node) => vaultRoot(node.path) !== node.path).map((node) => <Node key={node.path} node={node} depth={0} />)}
+        {mounts.map((node) => <Node key={node.path} node={node} depth={0} />)}
       </Section>
     </>
   )
@@ -489,6 +496,7 @@ function Node({ node, depth }: { node: TreeNode; depth: number }) {
 }
 
 function DirRow({ node, depth }: { node: TreeNode; depth: number }) {
+  const mounted = vaultRoot(node.path) === node.path
   const createFile = useStore((s) => s.createFile)
   const createDir = useStore((s) => s.createDir)
   const deleteDir = useStore((s) => s.deleteDir)
@@ -510,13 +518,13 @@ function DirRow({ node, depth }: { node: TreeNode; depth: number }) {
         aria-expanded={!collapsed}
         aria-label={node.name}
         tabIndex={-1}
-        onPointerDown={(e) => startDrag(e, node.path)}
-        onClick={() => toggleDir(node.path)}
+        onPointerDown={mounted ? undefined : (e) => startDrag(e, node.path)}
+        onClick={() => node.unavailable ? void useStore.getState().addVault().catch(tell) : toggleDir(node.path)}
       >
         <span className={`chevron${collapsed ? ' collapsed' : ''}`}>
           <ChevronRight size={12} />
         </span>
-        <RowName row={node.path} path={node.path} name={node.name} kind="dir" />
+        <RowName row={node.path} path={node.path} name={node.unavailable ? node.name + ' (reopen)' : node.name} kind="dir" />
         <span className="row-actions">
           <button
             className="icon-btn"
@@ -538,6 +546,11 @@ function DirRow({ node, depth }: { node: TreeNode; depth: number }) {
           >
             <FolderAdd size={14} />
           </button>
+          {mounted ? <button type="button" className="icon-btn" title="Remove vault from workspace"
+            onClick={(event) => {
+              event.stopPropagation()
+              void useStore.getState().removeVault(node.path).catch(tell)
+            }}><CloseCircle size={14} /></button> : <>
           <button
             className="icon-btn"
             title="Rename"
@@ -564,6 +577,7 @@ function DirRow({ node, depth }: { node: TreeNode; depth: number }) {
           >
             <Trash2 size={14} />
           </button>
+          </>}
         </span>
       </div>
       {!collapsed &&

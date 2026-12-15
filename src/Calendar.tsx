@@ -1,3 +1,4 @@
+import { join, vaultRoot } from './vault'
 import SidebarRight from 'reicon-react/icons/SidebarRight'
 import { useMemo, useState } from 'react'
 import { tell } from './dialog'
@@ -12,11 +13,15 @@ const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export function Calendar() {
   const [month, setMonth] = useState(() => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth(), 1) })
+  const [target, setTarget] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const tree = useStore((s) => s.tree)
   const activePath = useStore((s) => s.activePath)
   const width = useStore((s) => s.outlineWidth)
-  const folder = folderPreference('daily')
+  const mounts = tree.filter((entry) => vaultRoot(entry.path) === entry.path && !entry.unavailable)
+  const root = target === null ? vaultRoot(activePath) : mounts.some((entry) => entry.path === target) ? target : ''
+  const folder = join(root, folderPreference('daily'))
+  const label = tree.find((entry) => entry.path === root)?.name ?? useStore.getState().vaultName
   const existing = useMemo(() => new Set(childrenOf(tree, folder)
     .filter((entry) => entry.kind === 'file').map((entry) => entry.path)), [tree, folder])
   const start = (month.getDay() + 6) % 7
@@ -34,6 +39,12 @@ export function Calendar() {
       </button>
     </header>
     <div className="calendar-content">
+      {mounts.length ? <select className="text-input calendar-vault" aria-label="Daily note vault"
+        value={target === null ? '__active__' : root} onChange={(event) => setTarget(event.target.value === '__active__' ? null : event.target.value)}>
+        <option value="__active__">Active vault ({label})</option>
+        <option value="">{useStore.getState().vaultName}</option>
+        {mounts.map((entry) => <option value={entry.path} key={entry.path}>{entry.name}</option>)}
+      </select> : <div className="calendar-vault" title={label}>{label}</div>}
       <div className="calendar-month">
         <button type="button" className="icon-btn" aria-label="Previous month" onClick={() => shift(-1)}>‹</button>
         <strong aria-live="polite">{formatter.format(month)}</strong>
@@ -51,7 +62,7 @@ export function Calendar() {
             aria-pressed={activePath === path} aria-label={fullDate.format(date) + (existing.has(path) ? ' · Note exists' : '')}
             disabled={pending} onClick={() => {
               setPending(true)
-              void useStore.getState().openDailyNote(date).catch(tell).finally(() => setPending(false))
+              void useStore.getState().openDailyNote(date, root).catch(tell).finally(() => setPending(false))
             }}>{index + 1}</button>
         })}
       </div>

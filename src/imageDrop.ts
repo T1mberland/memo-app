@@ -2,7 +2,7 @@ import { ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view'
 import { tell } from './dialog'
 import { attachmentDestination } from './preferences'
 import { useStore } from './store'
-import { dirOf, IMAGE_EXT } from './vault'
+import { dirOf, IMAGE_EXT, join, localPath, vaultRoot } from './vault'
 
 export const imageDrop = ViewPlugin.fromClass(
   class {
@@ -23,7 +23,7 @@ export const imageDrop = ViewPlugin.fromClass(
       const drop = { position }
       this.pending.add(drop)
       try {
-        const folder = attachmentDestination(dirOf(activePath ?? ''))
+        const folder = join(vaultRoot(activePath), attachmentDestination(dirOf(localPath(activePath ?? ''))))
         for (const file of files) {
           if (this.disposed) return
           const path = await vault.addImage(folder, file)
@@ -32,7 +32,7 @@ export const imageDrop = ViewPlugin.fromClass(
             return
           }
           const at = drop.position
-          const text = '\n![[' + path + ']]\n'
+          const text = '\n![[' + localPath(path) + ']]\n'
           view.dispatch({ changes: { from: at, insert: text }, selection: { anchor: at + text.length } })
         }
       } catch (error) {

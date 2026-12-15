@@ -6,6 +6,7 @@ export interface TreeNode {
   kind: 'file' | 'dir'
   mtime: number // ms; a folder carries its newest descendant, so date sort can place it
   children?: TreeNode[]
+  unavailable?: boolean
 }
 
 export const dirOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')))
@@ -422,5 +423,102 @@ export function* noteFiles(tree: TreeNode[]): Generator<TreeNode> {
   for (const entry of tree) {
     if (entry.kind === 'file') yield entry
     else if (entry.children) yield* noteFiles(entry.children)
+  }
+}
+
+const rootsKey = 'workspace-roots'
+const rootPrefix = '.memo-vault-'
+
+export function vaultRoot(path: string | null) {
+  const head = path?.split('/', 1)[0] ?? ''
+  return head.startsWith(rootPrefix) ? head : ''
+}
+
+export function localPath(path: string) {
+  const root = vaultRoot(path)
+  return root ? path.slice(root.length + 1) : path
+}
+
+type MountedVault = { root: string; handle: FileSystemDirectoryHandle }
+
+export class WorkspaceVault implements Vault {
+  readonly primary: LocalVault
+  mounts: MountedVault[] = []
+
+  constructor(handle: FileSystemDirectoryHandle) { this.primary = new LocalVault(handle) }
+  get name() { return this.primary.name }
+
+  async restoreMounts() {
+    const saved = await kv<{ primary: FileSystemDirectoryHandle; mounts: MountedVault[] } | undefined>(
+      'readonly', (store) => store.get(rootsKey)).catch(() => undefined)
+    if (saved && await saved.primary.isSameEntry(this.primary.handle)) this.mounts = saved.mounts
+  }
+
+  async addFolder() {
+    const handle = await window.showDirectoryPicker({ mode: 'readwrite', id: 'mdd-add-vault' })
+    if (await handle.isSameEntry(this.primary.handle)) return
+    const existing = await Promise.all(this.mounts.map((mount) => handle.isSameEntry(mount.handle)))
+    const index = existing.indexOf(true)
+    if (index !== -1) {
+      const mounts = this.mounts.map((mount, i) => i === index ? { ...mount, handle } : mount)
+      await kv('readwrite', (store) => store.put({ primary: this.primary.handle, mounts }, rootsKey))
+      this.mounts = mounts
+      return
+    }
+    const mount = { root: rootPrefix + crypto.randomUUID(), handle }
+    const mounts = [...this.mounts, mount]
+    await kv('readwrite', (store) => store.put({ primary: this.primary.handle, mounts }, rootsKey))
+    this.mounts = mounts
+  }
+
+  async removeFolder(root: string, beforeDetach: () => void) {
+    const mounts = this.mounts.filter((mount) => mount.root !== root)
+    await kv('readwrite', (store) => store.put({ primary: this.primary.handle, mounts }, rootsKey))
+    try {
+      beforeDetach()
+    } catch (error) {
+      await kv('readwrite', (store) => store.put({ primary: this.primary.handle, mounts: this.mounts }, rootsKey))
+      throw error
+    }
+    this.mounts = mounts
+  }
+
+  private resolve(path: string) {
+    const root = vaultRoot(path)
+    if (!root) return this.primary
+    const mount = this.mounts.find((entry) => entry.root === root)
+    if (!mount) throw new DOMException('Vault is unavailable', 'NotFoundError')
+    return new LocalVault(mount.handle)
+  }
+
+  async walk(): Promise<VaultScan> {
+    const primary = await this.primary.walk()
+    const scans = await Promise.all(this.mounts.map(async ({ root, handle }) => {
+      const scan = await walkVault(handle).catch(() => null)
+      const prefix = (nodes: TreeNode[]): TreeNode[] => nodes.map((node) => ({
+        ...node, path: join(root, node.path), children: node.children && prefix(node.children),
+      }))
+      const children = scan ? prefix(scan.tree) : []
+      return { name: handle.name, path: root, kind: 'dir' as const, mtime: newest(children), children, unavailable: !scan }
+    }))
+    return { ...primary, tree: [...primary.tree, ...scans] }
+  }
+
+  async read(path: string) { return this.resolve(path).read(localPath(path)) }
+  async write(path: string, text: string, expected: string) { return this.resolve(path).write(localPath(path), text, expected) }
+  async ensureNote(path: string) { return this.resolve(path).ensureNote(localPath(path)) }
+  async create(dir = '') { return join(vaultRoot(dir), await this.resolve(dir).create(localPath(dir))) }
+  async delete(path: string) { return this.resolve(path).delete(localPath(path)) }
+  async assetFile(path: string) { return this.resolve(path).assetFile(localPath(path)) }
+  async addImage(dir: string, file: File) { return join(vaultRoot(dir), await this.resolve(dir).addImage(localPath(dir), file)) }
+  async exists(path: string) { return path === vaultRoot(path) && path !== '' || this.resolve(path).exists(localPath(path)) }
+  async mkdir(path: string) { return this.resolve(path).mkdir(localPath(path)) }
+  async rmdir(path: string) {
+    if (!localPath(path)) throw new Error('A vault root cannot be deleted here.')
+    return this.resolve(path).rmdir(localPath(path))
+  }
+  async move(path: string, destination: string) {
+    if (vaultRoot(path) !== vaultRoot(destination) || !localPath(path)) throw new Error('Move notes and folders within the same vault.')
+    return this.resolve(path).move(localPath(path), localPath(destination))
   }
 }

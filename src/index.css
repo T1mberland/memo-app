@@ -1612,3 +1612,8 @@ dialog.settings-panel::backdrop {
 }
 .calendar-today { display: block; margin: 10px auto 0; }
 .calendar-toggle-empty { position: absolute; top: 10px; right: 10px; z-index: 10; }
+
+.add-vault { align-self: flex-start; margin: 0 12px 5px; }
+.calendar-vault { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+select.calendar-vault { width: 100%; }
+.tab-vault { color: var(--muted); }

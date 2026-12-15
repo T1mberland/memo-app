@@ -97,9 +97,9 @@ const dragResizer = (page, fromX, fromY, toX, toY) =>
 // what the tree shows, top to bottom (Recent has no data-path, so it is excluded)
 const treeOrder = (page) => page.$$eval('.tree [data-path]', (els) => els.map((e) => e.dataset.path))
 
-async function disk(page, operation, filePath, text) {
-  return page.evaluate(async ({ operation, filePath, text }) => {
-    let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('vault', { create: true })
+async function disk(page, operation, filePath, text, vaultName = 'vault') {
+  return page.evaluate(async ({ operation, filePath, text, vaultName }) => {
+    let dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(vaultName, { create: true })
     const parts = filePath.split('/')
     const basename = parts.pop()
     try {
@@ -121,7 +121,7 @@ async function disk(page, operation, filePath, text) {
       if (operation === 'exists' && err.name === 'NotFoundError') return false
       throw err
     }
-  }, { operation, filePath, text })
+  }, { operation, filePath, text, vaultName })
 }
 
 const exists = (page, ...parts) => disk(page, 'exists', parts.join('/'))
@@ -1363,6 +1363,47 @@ try {
   assert.equal(await disk(lo, 'read', 'Incoming.md'), externalText)
   assert.match(await lo.locator('.cm-content').textContent(), /unsaved draft/)
   await answerDialog(lo)
+
+  const workspace = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  await workspace.addInitScript(() => {
+    window.showDirectoryPicker = async (options) => (await navigator.storage.getDirectory())
+      .getDirectoryHandle(options.id === 'mdd-add-vault' ? 'Second vault' : 'vault', { create: true })
+  })
+  await workspace.goto(origin)
+  await disk(workspace, 'write', 'Shared.md', 'Primary text')
+  await disk(workspace, 'write', 'Shared.md', 'Secondary text', 'Second vault')
+  await workspace.getByRole('button', { name: 'Open folder' }).click()
+  await workspace.locator('.tree [data-path="Shared.md"]').click()
+  await workspace.getByRole('button', { name: 'Add vault folder' }).click()
+  const secondary = workspace.getByRole('treeitem', { name: 'Second vault', exact: true })
+  await secondary.waitFor()
+  const secondaryRoot = await secondary.getAttribute('data-path')
+  const secondaryFile = workspace.locator('.tree [data-path="' + secondaryRoot + '/Shared.md"]')
+  await secondaryFile.click()
+  await waitFor(() => workspace.locator('.cm-content').textContent(), (text) => text === 'Secondary text',
+    'same-named notes open independently in separate vaults')
+  await workspace.locator('.note-tab-name[title="Shared.md"]').click()
+  await waitFor(() => workspace.locator('.cm-content').textContent(), (text) => text === 'Primary text',
+    'both vaults keep their tabs open')
+  await secondaryFile.click()
+  await workspace.getByRole('button', { name: 'Open today’s daily note' }).click()
+  const today = await workspace.evaluate(() => {
+    const date = new Date()
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-')
+  })
+  const defaultDaily = 'Daily/' + today + '.md'
+  await waitFor(() => disk(workspace, 'exists', defaultDaily, undefined, 'Second vault'), Boolean,
+    'daily notes go to the active vault')
+  assert.equal(await disk(workspace, 'exists', defaultDaily), false)
+  await waitFor(() => readSetting(workspace, 'mdd:last-file'),
+    (path) => path === secondaryRoot + '/' + defaultDaily, 'daily note is remembered in the workspace')
+  await workspace.reload()
+  await workspace.locator('.note-tab-name[title="Second vault/' + defaultDaily + '"]').waitFor()
+  await secondary.hover()
+  await secondary.getByRole('button', { name: 'Remove vault from workspace' }).click()
+  await secondary.waitFor({ state: 'detached' })
+  assert.equal(await disk(workspace, 'read', 'Shared.md', undefined, 'Second vault'), 'Secondary text')
+  await workspace.close()
 
   if (process.env.SHOTS) {
     const shot = (page, name) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })

@@ -45,6 +45,13 @@ settings file takes precedence. Browser storage retains the folder handle
 and whether the app should reopen it on launch. When restoring tabs, Memo starts
 reading the likely active note and loading the editor while scanning the file tree.
 
+Use Add vault folder to open additional folders alongside the primary vault.
+Tabs and search cover all folders; same-named notes remain separate. New notes,
+attachments and Daily Notes default to the active note’s vault (or the primary
+vault if no note is open). The calendar can target another vault. Workspace
+preferences live in the primary vault. Remove a secondary folder from its row
+without deleting its files. Folder handles are remembered by the browser.
+
 # Tasks
 
 - [x] VAULT-001 Keep only the local-folder backend
@@ -66,3 +73,5 @@ reading the likely active note and loading the editor while scanning the file tr
 - [x] VAULT-010 Open daily notes from a right-sidebar calendar
 
 - [x] VAULT-011 Support relative day offsets in Templater date tags
+
+- [x] VAULT-012 Open multiple folders in a single workspace

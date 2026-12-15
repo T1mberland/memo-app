@@ -7,7 +7,9 @@ import {
   baseOf,
   dirOf,
   join,
-  LocalVault,
+  WorkspaceVault,
+  vaultRoot,
+  localPath,
   DiskChanged,
   moveVia,
   normalizeVaultPath,
@@ -200,7 +202,7 @@ interface Store {
   dragTab: (path: string, group: string, before?: string, edge?: SplitEdge) => Promise<void>
   calendarOpen: boolean
   toggleCalendar: () => void
-  openDailyNote: (date?: Date) => Promise<void>
+  openDailyNote: (date?: Date, targetRoot?: string) => Promise<void>
   outlineOpen: boolean
   toggleOutline: () => void
   pinnedTabs: string[]
@@ -242,6 +244,8 @@ interface Store {
   dropAt: DropAt | null // where it would land if released now
 
   init: () => Promise<void>
+  addVault: () => Promise<void>
+  removeVault: (root: string) => Promise<void>
   openVault: () => Promise<void>
   reopenVault: () => Promise<void>
   closeVault: () => Promise<void>
@@ -276,8 +280,8 @@ interface Store {
 export const useStore = create<Store>()((set, get) => {
   let initialized = false
 
-  async function activate(vault: Vault) {
-    await loadVaultSettings(vault)
+  async function activate(vault: WorkspaceVault) {
+    await Promise.all([loadVaultSettings(vault.primary), vault.restoreMounts()])
     assetCache.clear() // object URLs from a previous vault would serve the wrong files
     forgetSearchCache()
     set({ vault, pendingVault: null, vaultName: vault.name, ...storedPreferences() })
@@ -315,18 +319,19 @@ export const useStore = create<Store>()((set, get) => {
       try {
         await get().refreshTree()
         if (get().vault !== vault) return destination
-        const paths = Array.from(noteFiles(get().tree), (file) => file.path)
+        const root = vaultRoot(from)
+        const paths = Array.from(noteFiles(get().tree), (file) => file.path).filter((path) => vaultRoot(path) === root)
         const { linkRewriter } = await import('./renameLinks')
-        const rewrite = linkRewriter(paths, from, destination)
+        const rewrite = linkRewriter(paths.map(localPath), localPath(from), localPath(destination))
         async function update(path: string) {
           try {
             const { text } = await vault.read(path)
             if (get().vault !== vault) return
             const draft = get().parkedDrafts.get(path)
             const active = get().activePath === path
-            const updated = rewrite(text, path)
-            if (updated === text && !(draft && rewrite(draft.text, path) !== draft.text) &&
-                !(active && get().dirty && liveText !== null && rewrite(liveText, path) !== liveText)) return
+            const updated = rewrite(text, localPath(path))
+            if (updated === text && !(draft && rewrite(draft.text, localPath(path)) !== draft.text) &&
+                !(active && get().dirty && liveText !== null && rewrite(liveText, localPath(path)) !== liveText)) return
             if (draft || (active && (get().dirty || get().conflict || savedText !== text))) {
               skipped.push(path)
               return
@@ -459,15 +464,51 @@ export const useStore = create<Store>()((set, get) => {
       const restored = await restoreVault()
       if (!restored) return
       // mode 'none' (user switched away): surface the saved dir on Welcome, don't auto-open
-      if (mode === 'local' && restored.granted) await activate(new LocalVault(restored.handle))
+      if (mode === 'local' && restored.granted) await activate(new WorkspaceVault(restored.handle))
       else set({ pendingVault: restored.handle, vaultName: restored.handle.name })
+    },
+
+    addVault: async () => {
+      const { vault } = get()
+      if (!(vault instanceof WorkspaceVault)) return
+      try {
+        await vault.addFolder()
+        if (get().vault === vault) await get().refreshTree()
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === 'AbortError')) throw error
+      }
+    },
+
+    removeVault: async (root) => {
+      const { vault } = get()
+      if (!(vault instanceof WorkspaceVault) || !root || vaultRoot(root) !== root) return
+      if (vaultRoot(get().activePath) === root) await get().saveNow(false)
+      if (get().vault !== vault) return
+      const checkDrafts = () => {
+        if ((get().dirty && vaultRoot(get().activePath) === root) ||
+            [...get().parkedDrafts.keys()].some((path) => vaultRoot(path) === root)) {
+          throw new Error('Save or resolve drafts in this vault before removing it.')
+        }
+      }
+      checkDrafts()
+      await vault.removeFolder(root, () => {
+        checkDrafts()
+        if (get().vault === vault) {
+          ++openRequest
+          repath(root, null)
+        }
+      })
+      if (get().vault !== vault) return
+      await get().refreshTree()
+      const { activePath, tabs } = get()
+      if (!activePath && tabs.length) await get().openFile(tabs[0])
     },
 
     openVault: async () => {
       const handle = await pickVault().catch(() => null) // user cancelled the picker
       if (handle) {
         localStorage.setItem(VAULT_MODE, 'local')
-        await activate(new LocalVault(handle))
+        await activate(new WorkspaceVault(handle))
       }
     },
 
@@ -475,7 +516,7 @@ export const useStore = create<Store>()((set, get) => {
       const handle = get().pendingVault
       if (handle && (await requestVaultPermission(handle))) {
         localStorage.setItem(VAULT_MODE, 'local')
-        await activate(new LocalVault(handle))
+        await activate(new WorkspaceVault(handle))
       }
     },
 
@@ -598,10 +639,11 @@ export const useStore = create<Store>()((set, get) => {
       await get().openFile(path)
     },
 
-    openDailyNote: async (date = new Date()) => {
+    openDailyNote: async (date = new Date(), targetRoot) => {
       const { vault } = get()
       if (!vault) return
-      const path = dailyNotePath(date)
+      const root = targetRoot ?? vaultRoot(get().activePath)
+      const path = join(root, dailyNotePath(date))
       if (get().activePath === path) return get().openFile(path)
       const folder = dirOf(path)
       await navigator.locks.request('memo:daily:' + vault.name + '/' + path, async () => {
@@ -610,7 +652,12 @@ export const useStore = create<Store>()((set, get) => {
         let initial = ''
         if (configured) {
           const { renderTemplate, templatePath } = await import('./templates')
-          initial = renderTemplate((await vault.read(templatePath(configured))).text, path, date)
+          const template = templatePath(configured)
+          const source = await vault.read(join(root, template)).catch((error: unknown) => {
+            if (root && error instanceof DOMException && error.name === 'NotFoundError') return vault.read(template)
+            throw error
+          })
+          initial = renderTemplate(source.text, localPath(path), date)
         }
         if (get().vault !== vault) return
         if (folder) await vault.mkdir(folder)
@@ -739,7 +786,7 @@ export const useStore = create<Store>()((set, get) => {
       if (!vault) return
       await get().saveNow()
       if (get().dirty) return
-      const destination = dirPath ?? folderPreference('notes')
+      const destination = dirPath ?? join(vaultRoot(get().activePath), folderPreference('notes'))
       if (destination) await vault.mkdir(destination)
       const path = await vault.create(destination)
       if (destination && get().collapsedDirs.has(destination)) get().toggleDir(destination)
@@ -776,7 +823,7 @@ export const useStore = create<Store>()((set, get) => {
       await moveAndUpdateLinks(vault, path, renamedPath(path, newName.trim(), kind))
     },
 
-    createDir: async (dirPath = '') => {
+    createDir: async (dirPath = vaultRoot(get().activePath)) => {
       const { vault } = get()
       if (!vault) return
       let path = ''
@@ -1012,6 +1059,7 @@ export function resolveAsset(src: string, sourcePath?: string): Promise<string |
   const { vault, activePath } = useStore.getState()
   if (!vault) return Promise.resolve(null)
   const notePath = sourcePath ?? activePath
+  const root = vaultRoot(notePath)
   const noteDir = notePath?.includes('/')
     ? notePath.slice(0, notePath.lastIndexOf('/'))
     : ''
@@ -1022,11 +1070,11 @@ export function resolveAsset(src: string, sourcePath?: string): Promise<string |
       let raw = src
       try { raw = decodeURIComponent(src) } catch { /* a literal percent sign */ }
       raw = raw.replace(/^\.\//, '')
-      const candidates = [raw]
+      const candidates = [vaultRoot(raw) ? raw : join(root, raw)]
       if (noteDir) {
-        const relative = normalizeVaultPath(noteDir + '/' + raw)
-        if (relative && sourcePath) candidates.unshift(relative)
-        else if (relative) candidates.push(relative)
+        const relative = normalizeVaultPath(localPath(noteDir) + '/' + raw)
+        if (relative && sourcePath) candidates.unshift(join(root, relative))
+        else if (relative) candidates.push(join(root, relative))
       }
       const byName = assetIndex.get(raw.split('/').pop()!.toLowerCase())
       if (byName) candidates.push(byName)
@@ -1050,9 +1098,10 @@ export async function resolveNoteEmbed(target: string, heading: string, sourcePa
   const direct = /\.md$/i.test(target) ? target : target + '.md'
   const current = sourcePath ?? activePath
   const noteDir = current ? dirOf(current) : ''
-  const relative = normalizeVaultPath(noteDir + '/' + direct)
+  const root = vaultRoot(current)
+  const relative = normalizeVaultPath(join(localPath(noteDir), direct))
   const indexed = mdIndex.get(target.split('/').pop()!.toLowerCase().replace(/\.md$/, ''))
-  const candidates = [...new Set([target.startsWith('/') ? direct.slice(1) : relative, direct, indexed])]
+  const candidates = [...new Set([vaultRoot(direct) ? direct : target.startsWith('/') ? join(root, direct.slice(1)) : relative && join(root, relative), join(root, direct.replace(/^\//, '')), root ? findInVault(target, root) : indexed])]
   for (const candidate of candidates) {
     if (!candidate || (!allowCurrent && candidate === activePath)) continue
     const note = await vault.read(candidate).catch(() => null)
@@ -1071,18 +1120,26 @@ export async function resolveNoteEmbed(target: string, heading: string, sourcePa
   return null
 }
 
+function findInVault(name: string, root: string) {
+  const folder = useStore.getState().tree.find((node) => node.path === root)
+  const key = baseOf(name).replace(/\.md$/i, '').toLowerCase()
+  return Array.from(noteFiles(folder?.children ?? [])).find((note) => note.name.toLowerCase() === key)?.path
+}
+
 export async function openWikilink(target: string): Promise<void> {
   const s = useStore.getState()
   if (!s.vault) return
   const name = target.trim()
   const date = parseDateKey(name)
   const activeDate = s.activePath && parseDateKey(baseOf(s.activePath).slice(0, -3))
-  if (date && activeDate && s.activePath === dailyNotePath(activeDate)) {
+  if (date && activeDate && localPath(s.activePath!) === dailyNotePath(activeDate)) {
     await s.openDailyNote(date)
     return
   }
-  const root = name.replace(/^\//, '')
-  const direct = root.toLowerCase().endsWith('.md') ? root : `${root}.md`
+  const root = vaultRoot(s.activePath)
+  const targetPath = name.replace(/^\//, '')
+  const qualified = vaultRoot(targetPath) ? targetPath : join(root, targetPath)
+  const direct = qualified.toLowerCase().endsWith('.md') ? qualified : qualified + '.md'
   try {
     await s.openFile(direct) // covers [[folder/Note]] and exact root-level names
     return
@@ -1090,7 +1147,7 @@ export async function openWikilink(target: string): Promise<void> {
     // not a direct path
   }
   if (name.startsWith('/')) return
-  const indexed = mdIndex.get(name.split('/').pop()!.toLowerCase().replace(/\.md$/, ''))
+  const indexed = root ? findInVault(name, root) : mdIndex.get(name.split('/').pop()!.toLowerCase().replace(/\.md$/, ''))
   if (indexed) {
     await s.openFile(indexed)
     return

@@ -3,7 +3,7 @@ import { syntaxTree } from '@codemirror/language'
 import { Prec } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { useStore } from './store'
-import { dirOf, type TreeNode } from './vault'
+import { dirOf, localPath, vaultRoot, type TreeNode } from './vault'
 
 const ignored = new Set(['FencedCode', 'CodeBlock', 'InlineCode', 'InlineMath', 'DisplayMath', 'Link', 'Image'])
 
@@ -30,7 +30,8 @@ function completeWikilink(context: CompletionContext) {
         collect(node.children ?? [])
         continue
       }
-      const target = node.path.replace(/\.md$/i, '')
+      if (vaultRoot(node.path) !== vaultRoot(activePath)) continue
+      const target = localPath(node.path).replace(/\.md$/i, '')
       if (/[#[\]|\n]/.test(target)) continue
       const name = node.name.toLowerCase()
       const index = name.indexOf(query)
@@ -39,7 +40,7 @@ function completeWikilink(context: CompletionContext) {
       candidates.push({
         option: {
           label: node.name,
-          detail: directory || undefined,
+          detail: localPath(directory) || undefined,
           apply(view, _completion, from, to) {
             const tail = view.state.sliceDoc(to, view.state.doc.lineAt(to).to)
             // Completing in an existing target replaces its suffix as well.

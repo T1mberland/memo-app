@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ask, tell } from './dialog'
 import { useStore } from './store'
-import { baseOf, dirOf, type TreeNode } from './vault'
+import { baseOf, dirOf, localPath, vaultRoot, type TreeNode } from './vault'
 
 function foldersIn(tree: TreeNode[]): string[] {
   return tree.flatMap((node) => node.kind === 'dir' ? [node.path, ...foldersIn(node.children ?? [])] : [])
@@ -16,9 +16,10 @@ function MoveEntry({ path, folder, close }: { path: string; folder: boolean; clo
   const [error, setError] = useState('')
   const parent = dirOf(path)
   const filter = query.trim().toLowerCase()
-  const folders = ['', ...foldersIn(tree)].filter((candidate) =>
+  const root = vaultRoot(path)
+  const folders = ['', ...foldersIn(tree)].filter((candidate) => vaultRoot(candidate) === root &&
     candidate !== parent && (!folder || (candidate !== path && !candidate.startsWith(path + '/'))) &&
-    (candidate || 'Vault root').toLowerCase().includes(filter))
+    (localPath(candidate) || 'Vault root').toLowerCase().includes(filter))
 
   useEffect(() => { dialog.current?.showModal() }, [])
   return createPortal(
@@ -41,7 +42,7 @@ function MoveEntry({ path, folder, close }: { path: string; folder: boolean; clo
               setError(err instanceof Error ? err.message : String(err))
               setMoving(false)
             }
-          }}>{folder || 'Vault root'}</button>
+          }}>{localPath(folder) || 'Vault root'}</button>
         ))}
         {!folders.length && <p>No matching folders</p>}
       </div>
@@ -145,8 +146,8 @@ export function NoteActions({ path, rename, context, dismiss, explorer, insertTe
         {insertTemplate && <button className="menu-item" role="menuitem" onClick={() => action(insertTemplate)}>Insert template</button>}
         <button className="menu-item" role="menuitem" onClick={() => action(rename)}>{folder ? 'Rename folder' : 'Rename note'}</button>
         <button className="menu-item" role="menuitem" onClick={() => action(() => setMoving(true), true)}>Move to folder…</button>
-        <button className="menu-item" role="menuitem" onClick={() => action(() => copy(path))}>Copy vault-relative path</button>
-        {!folder && <button className="menu-item" role="menuitem" onClick={() => action(() => copy('[[' + path.replace(/\.md$/i, '') + ']]'))}>Copy wikilink</button>}
+        <button className="menu-item" role="menuitem" onClick={() => action(() => copy(localPath(path)))}>Copy vault-relative path</button>
+        {!folder && <button className="menu-item" role="menuitem" onClick={() => action(() => copy('[[' + localPath(path).replace(/\.md$/i, '') + ']]'))}>Copy wikilink</button>}
         {!folder && tabOpen && <button className="menu-item" role="menuitem" onClick={() => action(() => void useStore.getState().closeTab(path).catch(tell))}>Close tab</button>}
         {explorer && <button className="menu-item" role="menuitem" onClick={() => action(() => {
           void ask('Delete “' + baseOf(path) + '”?').then((ok) => {

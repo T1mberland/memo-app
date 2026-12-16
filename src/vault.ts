@@ -81,10 +81,10 @@ export interface VaultScan {
   assetIndex: Map<string, string> // filename (lowercase) → path, for image embeds
 }
 
-export async function walkVault(root: FileSystemDirectoryHandle): Promise<VaultScan> {
+export async function walkVault(root: FileSystemDirectoryHandle, withDates = true): Promise<VaultScan> {
   const mdIndex = new Map<string, string>()
   const assetIndex = new Map<string, string>()
-  const tree = await walk(root, '', mdIndex, assetIndex)
+  const tree = await walk(root, '', mdIndex, assetIndex, withDates)
   return { tree, mdIndex, assetIndex }
 }
 
@@ -93,13 +93,14 @@ async function walk(
   prefix: string,
   mdIndex: Map<string, string>,
   assetIndex: Map<string, string>,
+  withDates: boolean,
 ): Promise<TreeNode[]> {
   const nodes: TreeNode[] = []
   const notes: FileSystemFileHandle[] = []
   for await (const entry of dir.values()) {
     if (entry.name.startsWith('.')) continue // .obsidian, .git, .trash
     if (entry.kind === 'directory') {
-      const children = await walk(entry, `${prefix}${entry.name}/`, mdIndex, assetIndex)
+      const children = await walk(entry, `${prefix}${entry.name}/`, mdIndex, assetIndex, withDates)
       // Empty folders are listed too — one you just created has nothing in it yet,
       // and a folder you cannot see is a folder you cannot drag a note into.
       nodes.push({
@@ -118,7 +119,7 @@ async function walk(
   }
   // One getFile() per note buys the mtime that date sorting needs; issued together
   // so a folder costs one round of latency rather than one per file.
-  const files = await Promise.all(notes.map((h) => h.getFile()))
+  const files = withDates ? await Promise.all(notes.map((handle) => handle.getFile())) : []
   notes.forEach((h, i) => {
     const key = h.name.slice(0, -3).toLowerCase()
     if (!mdIndex.has(key)) mdIndex.set(key, prefix + h.name)
@@ -126,7 +127,7 @@ async function walk(
       name: h.name.slice(0, -3),
       path: prefix + h.name,
       kind: 'file',
-      mtime: files[i].lastModified,
+      mtime: files[i]?.lastModified ?? 0,
     })
   })
   nodes.sort(byName)
@@ -333,7 +334,7 @@ export async function movePath(
 
 export interface Vault {
   readonly name: string
-  walk(): Promise<VaultScan>
+  walk(withDates?: boolean): Promise<VaultScan>
   read(path: string): Promise<{ text: string; mtime: number }>
   write(path: string, text: string, expected: string): Promise<void>
   ensureNote(path: string): Promise<void>
@@ -355,8 +356,8 @@ export class LocalVault implements Vault {
   get name() {
     return this.handle.name
   }
-  walk() {
-    return walkVault(this.handle)
+  walk(withDates?: boolean) {
+    return walkVault(this.handle, withDates)
   }
   read(path: string) {
     return readNote(this.handle, path)
@@ -491,16 +492,15 @@ export class WorkspaceVault implements Vault {
     return new LocalVault(mount.handle)
   }
 
-  async walk(): Promise<VaultScan> {
-    const primary = await this.primary.walk()
-    const scans = await Promise.all(this.mounts.map(async ({ root, handle }) => {
-      const scan = await walkVault(handle).catch(() => null)
+  async walk(withDates?: boolean): Promise<VaultScan> {
+    const [primary, scans] = await Promise.all([this.primary.walk(withDates), Promise.all(this.mounts.map(async ({ root, handle }) => {
+      const scan = await walkVault(handle, withDates).catch(() => null)
       const prefix = (nodes: TreeNode[]): TreeNode[] => nodes.map((node) => ({
         ...node, path: join(root, node.path), children: node.children && prefix(node.children),
       }))
       const children = scan ? prefix(scan.tree) : []
       return { name: handle.name, path: root, kind: 'dir' as const, mtime: newest(children), children, unavailable: !scan }
-    }))
+    }))])
     return { ...primary, tree: [...primary.tree, ...scans] }
   }
 

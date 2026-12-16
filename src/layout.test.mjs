@@ -439,9 +439,11 @@ try {
 
   await dk.click('.sort-menu .icon-btn')
   await dk.click('.menu-item:has-text("Date edited")')
-  const byDate = rootFiles(await treeOrder(dk))
-  const mtimes = await Promise.all(byDate.map((file) => disk(dk, 'mtime', file)))
-  assert.deepEqual(mtimes, [...mtimes].sort((a, b) => b - a), 'newest notes sort first')
+  await waitFor(async () => {
+    const byDate = rootFiles(await treeOrder(dk))
+    return Promise.all(byDate.map((file) => disk(dk, 'mtime', file)))
+  }, (times) => times.length === byNameOrder.length && times.every((time, index) =>
+    index === 0 || times[index - 1] >= time), 'newest notes sort first once timestamps load')
   await waitFor(() => readSetting(dk, 'mdd:sort'), (value) => value === 'date', 'sort choice persisted to disk')
 
   // manual: drag one note above another and the order is yours to keep

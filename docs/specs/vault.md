@@ -44,6 +44,8 @@ Memo seeds a missing settings file from legacy browser settings. An existing
 settings file takes precedence. Browser storage retains the folder handle
 and whether the app should reopen it on launch. When restoring tabs, Memo starts
 reading the likely active note and loading the editor while scanning the file tree.
+Mounted vaults scan in parallel. Name and manual sorting list paths without
+reading file timestamps. Date sorting loads timestamps as needed.
 
 Use Add vault folder to open additional folders alongside the primary vault.
 Tabs and search cover all folders; same-named notes remain separate. New notes,
@@ -75,3 +77,5 @@ without deleting its files. Folder handles are remembered by the browser.
 - [x] VAULT-011 Support relative day offsets in Templater date tags
 
 - [x] VAULT-012 Open multiple folders in a single workspace
+
+- [x] VAULT-013 Skip file metadata reads for non-date sorting

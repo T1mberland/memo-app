@@ -281,6 +281,7 @@ interface Store {
 
 export const useStore = create<Store>()((set, get) => {
   let initialized = false
+  let latestScan: Promise<void> | undefined
 
   async function activate(vault: WorkspaceVault) {
     await Promise.all([loadVaultSettings(vault.primary), vault.restoreMounts()])
@@ -303,7 +304,8 @@ export const useStore = create<Store>()((set, get) => {
     const pinnedTabs = [...new Set(pinned.filter((path) => files.has(path)))]
     const active = last && tabs.includes(last) ? last : tabs[0]
     const snapshot = active && active === first ? await firstRead : undefined
-    const prefetched = snapshot && files.get(active) === snapshot.mtime ? snapshot : undefined
+    const mtime = files.get(active)
+    const prefetched = snapshot && (mtime === 0 || mtime === snapshot.mtime) ? snapshot : undefined
     if (get().vault !== vault || openRequest !== initialRequest) return
     set({ tabs, pinnedTabs, tabLayout: syncTabs(restoreLayout(vaultSettings.getItem(TAB_LAYOUT)), tabs, last) })
     if (active) await get().openFile(active, prefetched).catch(() => vaultSettings.removeItem(LAST_FILE))
@@ -564,11 +566,16 @@ export const useStore = create<Store>()((set, get) => {
     refreshTree: async () => {
       const { vault } = get()
       if (!vault) return
-      const scan = await vault.walk()
-      if (get().vault !== vault) return
-      mdIndex = scan.mdIndex
-      assetIndex = scan.assetIndex
-      set({ tree: scan.tree })
+      const scan: Promise<void> = vault.walk(get().sort === 'date').then((result) => {
+        if (get().vault !== vault) return
+        if (latestScan !== scan) return latestScan
+        forgetSearchCache()
+        mdIndex = result.mdIndex
+        assetIndex = result.assetIndex
+        set({ tree: result.tree })
+      })
+      latestScan = scan
+      await scan
     },
 
     openFile: async (path, prefetched) => {
@@ -753,6 +760,7 @@ export const useStore = create<Store>()((set, get) => {
       saving = (async () => {
         try {
           await vault.write(activePath, diskText, savedText)
+          forgetSearchCache()
           savedText = diskText
           set({ dirty: liveText !== snapshot, saveError: null, wordCount: countWords(snapshot) })
           const base = baseOf(activePath)
@@ -873,6 +881,7 @@ export const useStore = create<Store>()((set, get) => {
     setSort: (sort) => {
       vaultSettings.setItem(SORT, sort)
       set({ sort })
+      if (sort === 'date') void get().refreshTree().catch(tell)
     },
 
     togglePin: (path) => {
@@ -940,7 +949,7 @@ export const useStore = create<Store>()((set, get) => {
     checkExternal: async () => {
       const { vault, activePath, docVersion } = get()
       if (!vault) return
-      await get().refreshTree().catch(() => {})
+      void get().refreshTree().catch(() => {})
       if (!activePath || saving || get().conflict) return
       const previousText = savedText
       let text: string | null

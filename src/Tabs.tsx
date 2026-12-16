@@ -99,7 +99,7 @@ export function Tabs({ group, tabs, selected, sidebarHidden, draggable }: {
         const isSelected = path === selected
         const unsaved = (stack?.tabs ?? [path]).some((tab) => tab === active ? dirty : parked.has(tab))
         return (
-          <div key={entry} data-tab={path}
+          <div key={entry} data-tab={path} data-tab-stack={stack ? true : undefined}
             data-insert-before={marker?.row === row && marker.path === path && !marker.stack || undefined}
             data-stack-target={marker?.row === row && marker.path === path && marker.stack || undefined}
             className={'note-tab' + (isSelected ? ' active' : '')} draggable={draggable}

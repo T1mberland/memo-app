@@ -1619,6 +1619,19 @@ select.calendar-vault { width: 100%; }
 .tab-vault { color: var(--muted); }
 
 .note-stack-tabs { min-height: 34px; background: var(--sidebar-bg); }
+.note-tab[data-tab-stack] {
+  margin: 4px 3px;
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--border));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--sidebar-bg));
+}
+
+.note-tab[data-tab-stack].active {
+  border-color: var(--accent);
+  background: var(--bg);
+  box-shadow: none;
+}
+
 .tab-stack-count {
   margin-inline-start: 0.5em;
   padding-inline: 0.4em;

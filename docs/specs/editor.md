@@ -67,7 +67,7 @@ Table previews render LaTeX formulas in header and body cells.
 Right-click a tab to open the same menu for that note. The note title menu offers pinning, renaming, moving, path and wikilink copying, and closing the current tab.
 
 Drop a tab on the center of another tab to stack them. The active stack shows
-its member tabs on a second row. Drop at the edge of a tab to reorder as usual.
+its member tabs on a second row. A rounded outline marks stacks in the main row. Drop at the edge of a tab to reorder as usual.
 The tab context menu can stack a tab with the active tab or remove it from its
 stack. Stacks are saved with the workspace layout and collapse to a regular tab
 when one member remains.

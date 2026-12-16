@@ -807,7 +807,7 @@ export const useStore = create<Store>()((set, get) => {
       if (!vault) return
       await get().saveNow()
       if (get().dirty) return
-      const destination = dirPath ?? join(vaultRoot(get().activePath), folderPreference('notes'))
+      const destination = dirPath ?? folderPreference('notes')
       if (destination) await vault.mkdir(destination)
       const path = await vault.create(destination)
       if (destination && get().collapsedDirs.has(destination)) get().toggleDir(destination)

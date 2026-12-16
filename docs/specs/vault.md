@@ -48,8 +48,8 @@ Mounted vaults scan in parallel. Name and manual sorting list paths without
 reading file timestamps. Date sorting loads timestamps as needed.
 
 Use Add vault folder to open additional folders alongside the primary vault.
-Tabs and search cover all folders; same-named notes remain separate. New notes,
-attachments and Daily Notes default to the active note’s vault (or the primary
+Tabs and search cover all folders; same-named notes remain separate. New notes default to the primary vault unless created from a specific folder.
+Attachments and Daily Notes default to the active note’s vault (or the primary
 vault if no note is open). The calendar can target another vault. Workspace
 preferences live in the primary vault. Remove a secondary folder from its row
 without deleting its files. Folder handles are remembered by the browser.

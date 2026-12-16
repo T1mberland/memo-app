@@ -1409,6 +1409,10 @@ try {
   await secondaryFile.click()
   await waitFor(() => workspace.locator('.cm-content').textContent(), (text) => text === 'Secondary text',
     'unstacking keeps both notes open')
+  await workspace.getByRole('button', { name: 'New note', exact: true }).click()
+  await workspace.locator('.tree [data-path="Untitled.md"].active').waitFor()
+  assert.equal(await disk(workspace, 'exists', 'Untitled.md', undefined, 'Second vault'), false)
+  await secondaryFile.click()
   await workspace.getByRole('button', { name: 'Open today’s daily note' }).click()
   const today = await workspace.evaluate(() => {
     const date = new Date()

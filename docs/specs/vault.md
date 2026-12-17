@@ -55,7 +55,7 @@ preferences live in the primary vault. Remove a secondary folder from its row
 without deleting its files. Folder handles are remembered by the browser.
 
 Local PDFs appear in the file tree and open as tabs with the browser’s PDF
-viewer. The viewer also offers opening the PDF in a new browser tab and downloading it.
+viewer. Markdown links and wikilinks to PDFs open the same viewer. The viewer also offers opening the PDF in a new browser tab and downloading it.
 
 # Tasks
 

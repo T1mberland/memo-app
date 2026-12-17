@@ -15,6 +15,17 @@ export const join = (dir: string, name: string): string => (dir ? `${dir}/${name
 
 export const isPdf = (path: string) => /\.pdf$/i.test(path)
 
+export function localPdfTarget(href: string) {
+  const raw = href.replace(/^<([^<>]+)>$/, '$1')
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(raw)) return null
+  try {
+    const path = decodeURIComponent(raw.split(/[?#]/, 1)[0])
+    return isPdf(path) ? path : null
+  } catch {
+    return null
+  }
+}
+
 const newest = (nodes: TreeNode[]): number => nodes.reduce((m, n) => Math.max(m, n.mtime), 0)
 
 // Folders first, then by name — the order the tree is stored in. Sidebar re-sorts

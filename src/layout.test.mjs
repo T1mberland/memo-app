@@ -1443,6 +1443,14 @@ try {
   await workspace.locator('.note-tab-name[title="Shared.md"]').click()
   await waitFor(() => workspace.locator('.cm-content').textContent(), (text) => text === 'Primary text',
     'switching back from a PDF restores the Markdown editor')
+  await disk(workspace, 'write', 'references/Links.md', '# Links\n\n[Open the paper](../Paper.pdf)\n\n[[Paper.pdf]]')
+  await workspace.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await workspace.locator('.tree [data-path="references/Links.md"]').click()
+  await workspace.locator('a[data-pdf-href="../Paper.pdf"]').click()
+  await pdf.waitFor()
+  await workspace.locator('.note-tab-name[title="references/Links.md"]').click()
+  await workspace.locator('.cm-wikilink').filter({ hasText: 'Paper.pdf' }).click()
+  await pdf.waitFor()
   await workspace.close()
 
   if (process.env.SHOTS) {

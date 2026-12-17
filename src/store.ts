@@ -15,6 +15,7 @@ import {
   normalizeVaultPath,
   noteFiles,
   isPdf,
+  localPdfTarget,
   pickVault,
   renamedPath,
   requestVaultPermission,
@@ -1149,10 +1150,38 @@ function findInVault(name: string, root: string) {
   return Array.from(noteFiles(folder?.children ?? [])).find((note) => note.name.toLowerCase() === key)?.path
 }
 
+export async function openPdfLink(href: string, sourcePath?: string, wikilink = false) {
+  const state = useStore.getState()
+  const target = localPdfTarget(href)
+  if (!state.vault || !target) return
+  const source = sourcePath ?? state.activePath ?? ''
+  const root = vaultRoot(source)
+  const relative = target.startsWith('/') ? target.slice(1) : join(dirOf(localPath(source)), target)
+  const path = normalizeVaultPath(relative)
+  const candidates = path ? [join(root, path)] : []
+  if (wikilink) {
+    const direct = normalizeVaultPath(target)
+    if (direct) candidates.push(join(root, direct))
+    if (!target.includes('/')) {
+      const matches = Array.from(noteFiles(state.tree)).filter((note) =>
+        vaultRoot(note.path) === root && note.name.toLowerCase() === target.toLowerCase())
+      if (matches.length === 1) candidates.push(matches[0].path)
+    }
+  }
+  for (const candidate of new Set(candidates)) {
+    if (await state.vault.exists(candidate)) {
+      if (useStore.getState().vault === state.vault) await state.openFile(candidate)
+      return
+    }
+  }
+  throw new Error('PDF not found: ' + target)
+}
+
 export async function openWikilink(target: string): Promise<void> {
   const s = useStore.getState()
   if (!s.vault) return
   const name = target.trim()
+  if (localPdfTarget(name)) return openPdfLink(name, undefined, true)
   const date = parseDateKey(name)
   const activeDate = s.activePath && parseDateKey(baseOf(s.activePath).slice(0, -3))
   if (date && activeDate && localPath(s.activePath!) === dailyNotePath(activeDate)) {

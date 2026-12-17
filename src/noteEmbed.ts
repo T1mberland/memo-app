@@ -1,3 +1,5 @@
+import { localPdfTarget } from './vault'
+import { openPdfLink } from './store'
 import MarkdownIt from 'markdown-it'
 import { katex } from '@mdit/plugin-katex'
 import 'katex/dist/katex.min.css'
@@ -100,6 +102,10 @@ export function renderNoteEmbed(container: HTMLElement, text: string, path: stri
     link.onclick = (event) => {
       event.preventDefault()
       event.stopPropagation()
+      if (localPdfTarget(href)) {
+        void openPdfLink(href, path, link.dataset.memoNote !== undefined).catch(tell)
+        return
+      }
       const hash = href.indexOf('#')
       const target = decodeLink(hash < 0 ? href : href.slice(0, hash))
       const fragment = hash < 0 ? '' : decodeLink(href.slice(hash + 1))

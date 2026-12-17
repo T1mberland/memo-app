@@ -14,8 +14,8 @@ import {
   type ViewUpdate,
   WidgetType,
 } from '@codemirror/view'
-import { openWikilink, resolveAsset, resolveNoteEmbed } from './store'
-import { IMAGE_EXT } from './vault'
+import { openPdfLink, openWikilink, resolveAsset, resolveNoteEmbed } from './store'
+import { IMAGE_EXT, localPdfTarget } from './vault'
 import type { SyntaxNode } from '@lezer/common'
 
 // Elements whose entire source is shown while the selection touches them.
@@ -180,11 +180,12 @@ class NoteEmbedWidget extends WidgetType {
 // --- inline decorations (ViewPlugin, viewport-scoped) ---
 
 function addWebLink(decos: Range<Decoration>[], raw: string, from: number, to: number) {
-  if (from >= to || !/^https?:\/\//i.test(raw)) return
+  const pdf = localPdfTarget(raw)
+  if (from >= to || (!pdf && !/^https?:\/\//i.test(raw))) return
   decos.push(Decoration.mark({
     tagName: 'a',
     class: 'cm-web-link',
-    attributes: { href: raw, target: '_blank', rel: 'noopener noreferrer' },
+    attributes: pdf ? { href: '#', 'data-pdf-href': raw } : { href: raw, target: '_blank', rel: 'noopener noreferrer' },
   }).range(from, to))
 }
 
@@ -513,7 +514,13 @@ const openWebLinks = EditorView.domEventHandlers({
   },
   click(event) {
     const link = webLinkTarget(event)
-    if (!link || !/^https?:\/\//i.test(link.href)) return false
+    if (!link) return false
+    if (link.dataset.pdfHref) {
+      event.preventDefault()
+      void openPdfLink(link.dataset.pdfHref).catch(tell)
+      return true
+    }
+    if (!/^https?:\/\//i.test(link.href)) return false
     window.open(link.href, '_blank', 'noopener,noreferrer')
     return true
   },

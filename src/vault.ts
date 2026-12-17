@@ -13,6 +13,8 @@ export const dirOf = (path: string): string => path.slice(0, Math.max(0, path.la
 export const baseOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 export const join = (dir: string, name: string): string => (dir ? `${dir}/${name}` : name)
 
+export const isPdf = (path: string) => /\.pdf$/i.test(path)
+
 const newest = (nodes: TreeNode[]): number => nodes.reduce((m, n) => Math.max(m, n.mtime), 0)
 
 // Folders first, then by name — the order the tree is stored in. Sidebar re-sorts
@@ -110,7 +112,7 @@ async function walk(
         mtime: newest(children),
         children,
       })
-    } else if (entry.name.endsWith('.md')) {
+    } else if (entry.name.endsWith('.md') || isPdf(entry.name)) {
       notes.push(entry)
     } else {
       const key = entry.name.toLowerCase()
@@ -121,10 +123,11 @@ async function walk(
   // so a folder costs one round of latency rather than one per file.
   const files = withDates ? await Promise.all(notes.map((handle) => handle.getFile())) : []
   notes.forEach((h, i) => {
-    const key = h.name.slice(0, -3).toLowerCase()
-    if (!mdIndex.has(key)) mdIndex.set(key, prefix + h.name)
+    const name = isPdf(h.name) ? h.name : h.name.slice(0, -3)
+    const key = name.toLowerCase()
+    if (!isPdf(h.name) && !mdIndex.has(key)) mdIndex.set(key, prefix + h.name)
     nodes.push({
-      name: h.name.slice(0, -3),
+      name,
       path: prefix + h.name,
       kind: 'file',
       mtime: files[i]?.lastModified ?? 0,
@@ -405,7 +408,8 @@ export async function moveVia(v: Vault, path: string, newPath: string): Promise<
 
 // Rename in place: same folder, new leaf name. `.md` is implied for notes.
 export function renamedPath(path: string, newName: string, kind: 'file' | 'dir'): string {
-  const name = kind === 'file' && !newName.endsWith('.md') ? `${newName}.md` : newName
+  const extension = isPdf(path) ? '.pdf' : '.md'
+  const name = kind === 'file' && !newName.toLowerCase().endsWith(extension) ? newName + extension : newName
   return join(dirOf(path), name)
 }
 

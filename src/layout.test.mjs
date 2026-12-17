@@ -1430,6 +1430,19 @@ try {
   await secondary.getByRole('button', { name: 'Remove vault from workspace' }).click()
   await secondary.waitFor({ state: 'detached' })
   assert.equal(await disk(workspace, 'read', 'Shared.md', undefined, 'Second vault'), 'Secondary text')
+  await disk(workspace, 'write', 'Paper.pdf', '%PDF-1.4\n%%EOF')
+  await workspace.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await workspace.locator('.tree [data-path="Paper.pdf"]').click()
+  const pdf = workspace.locator('iframe[title="Paper.pdf"]')
+  await pdf.waitFor()
+  assert.equal(await pdf.evaluate(async (frame) => {
+    const response = await fetch(frame.src)
+    return response.headers.get('content-type')
+  }), 'application/pdf')
+  assert.equal(await workspace.locator('.cm-content').count(), 0, 'a PDF opens in the viewer')
+  await workspace.locator('.note-tab-name[title="Shared.md"]').click()
+  await waitFor(() => workspace.locator('.cm-content').textContent(), (text) => text === 'Primary text',
+    'switching back from a PDF restores the Markdown editor')
   await workspace.close()
 
   if (process.env.SHOTS) {

@@ -14,6 +14,7 @@ import {
   moveVia,
   normalizeVaultPath,
   noteFiles,
+  isPdf,
   pickVault,
   renamedPath,
   requestVaultPermission,
@@ -294,8 +295,8 @@ export const useStore = create<Store>()((set, get) => {
     const remembered = vaultSettings.getItem(OPEN_TABS) === null && last ? [last] : storedStrings(OPEN_TABS)
     const candidates = get().restoreTabs ? [...new Set([...remembered, ...pinned])] : [...new Set(pinned)]
     const first = last && candidates.includes(last) ? last : candidates[0]
-    const firstRead = first ? vault.read(first).catch(() => undefined) : undefined
-    if (first) void import('./Editor').catch(() => {})
+    const firstRead = first && !isPdf(first) ? vault.read(first).catch(() => undefined) : undefined
+    if (first && !isPdf(first)) void import('./Editor').catch(() => {})
 
     await get().refreshTree()
     if (get().vault !== vault || openRequest !== initialRequest) return
@@ -324,7 +325,7 @@ export const useStore = create<Store>()((set, get) => {
         await get().refreshTree()
         if (get().vault !== vault) return destination
         const root = vaultRoot(from)
-        const paths = Array.from(noteFiles(get().tree), (file) => file.path).filter((path) => vaultRoot(path) === root)
+        const paths = Array.from(noteFiles(get().tree), (file) => file.path).filter((path) => vaultRoot(path) === root && !isPdf(path))
         const { linkRewriter } = await import('./renameLinks')
         const rewrite = linkRewriter(paths.map(localPath), localPath(from), localPath(destination))
         async function update(path: string) {
@@ -586,11 +587,11 @@ export const useStore = create<Store>()((set, get) => {
         if (isNarrow()) set({ sidebarOpen: false })
         return
       }
-      void import('./Editor').catch(() => {})
+      if (!isPdf(path)) void import('./Editor').catch(() => {})
       const draft = get().parkedDrafts.get(path)
       let text: string
       try {
-        text = draft?.text ?? prefetched?.text ?? (await vault.read(path)).text
+        text = isPdf(path) ? '' : draft?.text ?? prefetched?.text ?? (await vault.read(path)).text
       } catch (err) {
         if (request === openRequest && err instanceof DOMException && err.name === 'NotFoundError' &&
             get().tabs.includes(path)) {
@@ -950,7 +951,7 @@ export const useStore = create<Store>()((set, get) => {
       const { vault, activePath, docVersion } = get()
       if (!vault) return
       void get().refreshTree().catch(() => {})
-      if (!activePath || saving || get().conflict) return
+      if (!activePath || isPdf(activePath) || saving || get().conflict) return
       const previousText = savedText
       let text: string | null
       try {
@@ -1161,7 +1162,7 @@ export async function openWikilink(target: string): Promise<void> {
   const root = vaultRoot(s.activePath)
   const targetPath = name.replace(/^\//, '')
   const qualified = vaultRoot(targetPath) ? targetPath : join(root, targetPath)
-  const direct = qualified.toLowerCase().endsWith('.md') ? qualified : qualified + '.md'
+  const direct = qualified.toLowerCase().endsWith('.md') || isPdf(qualified) ? qualified : qualified + '.md'
   try {
     await s.openFile(direct) // covers [[folder/Note]] and exact root-level names
     return
@@ -1174,7 +1175,7 @@ export async function openWikilink(target: string): Promise<void> {
     await s.openFile(indexed)
     return
   }
-  if (!name.includes('/')) {
+  if (!isPdf(name) && !name.includes('/')) {
     // unresolved: create the note in the vault root, Obsidian-style
     await s.saveNow()
     if (useStore.getState().dirty) return

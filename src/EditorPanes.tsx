@@ -1,3 +1,5 @@
+import { PdfViewer } from './PdfViewer'
+import { isPdf } from './vault'
 import { createPortal } from 'react-dom'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { tell } from './dialog'
@@ -57,7 +59,7 @@ export function EditorPanes({ narrow, sidebarHidden, status }: {
       ? <Pane id={panes.find((group) => active && group.tabs.includes(active))?.id ?? firstGroup}
         tabs={tabs} selected={active} active={active} sidebarHidden={sidebarHidden} narrow status={status} editorSlot={editorSlot} />
       : render(layout)}
-    {active && createPortal(<Suspense fallback={<div className="empty-state" role="status">Loading editor…</div>}><Editor /></Suspense>, editorHost)}
+    {active && !isPdf(active) && createPortal(<Suspense fallback={<div className="empty-state" role="status">Loading editor…</div>}><Editor /></Suspense>, editorHost)}
   </>
 }
 
@@ -117,7 +119,7 @@ function Pane({ id, tabs, selected, active, sidebarHidden, narrow = false, statu
     <section className="editor-pane" aria-label={selected ? 'Editor group for ' + selected : 'Editor group'}>
       <Tabs group={id} tabs={tabs} selected={selected} sidebarHidden={sidebarHidden} draggable={!narrow} />
       <div className="editor-pane-body" ref={body}>
-        {editing && active ? <>
+        {selected && isPdf(selected) ? <PdfViewer key={selected} path={selected} /> : editing && active ? <>
           <NoteTitle key={active} path={active} showOutlineToggle={!narrow} />
           <div className="pane-editor-slot" ref={editorSlot} />
           {status}

@@ -1643,3 +1643,8 @@ select.calendar-vault { width: 100%; }
 .note-tab[data-stack-target] {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
+
+.pdf-viewer { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pdf-toolbar { display: flex; gap: 16px; padding: 8px 12px; }
+.pdf-toolbar a { color: var(--accent); font-size: 12px; }
+.pdf-viewer iframe { flex: 1; width: 100%; min-height: 0; border: 0; }

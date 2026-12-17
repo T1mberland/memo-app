@@ -16,6 +16,7 @@ a production build, run npm run build and serve dist/ over HTTPS or localhost.
 
 ## Math and agent workflows
 
+- Open PDFs from the vault file tree to view them in a tab.
 - Drop a tab onto another tab’s center to stack them. The active stack opens a second tab row. Right-click a tab to remove it from its stack.
 - Use **Add vault folder** to open several vaults together. New notes default to the primary vault. Use **New note here** on a folder to choose another destination. Daily Notes default to the active note’s vault, or the primary vault when no note is open. The calendar can target any open vault.
 - Inline math accepts $…$ and \(…\). Display math accepts $$…$$ and \[…\].

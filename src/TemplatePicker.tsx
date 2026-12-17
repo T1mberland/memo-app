@@ -3,7 +3,7 @@ import { tell } from './dialog'
 import { folderPreference, parseDateKey } from './preferences'
 import { useStore } from './store'
 import { renderTemplate } from './templates'
-import { baseOf, join, noteFiles, vaultRoot } from './vault'
+import { baseOf, isPdf, join, noteFiles, vaultRoot } from './vault'
 import { editorView } from './viewRef'
 
 export function TemplatePicker({ path, close }: { path: string; close: () => void }) {
@@ -14,7 +14,7 @@ export function TemplatePicker({ path, close }: { path: string; close: () => voi
   const root = vaultRoot(path)
   const folder = join(root, folderPreference('templates'))
   const templates = Array.from(noteFiles(tree), (entry) => entry.path)
-    .filter((entry) => entry !== path && vaultRoot(entry) === root && (!folder || entry.startsWith(folder + '/')))
+    .filter((entry) => entry !== path && !isPdf(entry) && vaultRoot(entry) === root && (!folder || entry.startsWith(folder + '/')))
     .map((entry) => ({ entry, label: entry.slice(folder ? folder.length + 1 : 0, -3) }))
     .filter(({ label }) => label.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => a.label.localeCompare(b.label))

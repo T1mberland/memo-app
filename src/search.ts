@@ -2,7 +2,7 @@
 // so they answer every keystroke on the spot; text needs the files themselves,
 // which are read once and kept until they change on disk.
 
-import type { TreeNode, Vault } from './vault'
+import { isPdf, type TreeNode, type Vault } from './vault'
 
 export interface Hit {
   path: string
@@ -122,6 +122,7 @@ export async function searchText(
 }
 
 async function textOf(vault: Vault, note: TreeNode): Promise<string | null> {
+  if (isPdf(note.path)) return null
   const entries = cache
   const known = entries.get(note.path)
   if (known?.mtime === note.mtime) return known.text

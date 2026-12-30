@@ -96,8 +96,7 @@ Use **Copy** on a fenced code block to copy its contents without the fence.
 
 Enable **Vim mode** in Settings. In Insert mode, press **jk** to return to
 Normal mode. Plain yanks (such as **yy** or Visual **y**) also copy to the system
-clipboard. Use `"+p` or `"+P` to paste from the system clipboard and `p` to paste from
-Vim's register. If the browser blocks clipboard access, allow it for Memo
+clipboard. Use `p` or `P` to paste from the system clipboard. Use `""p` for Vim’s unnamed register. If the browser blocks clipboard access, allow it for Memo
 or use the browser’s Paste command in Insert mode. Use **:w** to save through Memo's normal conflict checks.
 
 **Vim key mappings** takes one mapping per line. Use nnoremap, inoremap or

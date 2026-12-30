@@ -1,6 +1,6 @@
-import { Vim, vim } from '@replit/codemirror-vim'
+import { getCM, Vim, vim } from '@replit/codemirror-vim'
 import { isolateHistory } from '@codemirror/commands'
-import { drawSelection } from '@codemirror/view'
+import { drawSelection, EditorView } from '@codemirror/view'
 import { parseVimMappings } from './vimMappings'
 import { useStore } from './store'
 import { tell } from './dialog'
@@ -45,11 +45,11 @@ Vim.defineAction('memoPaste', function (this: {
   paste: VimAction
   continuePaste: (...args: [...Parameters<VimAction>, string, Register]) => void
 }, cm, args, state) {
-  if (args.registerName !== '+') return this.paste(cm, args, state)
+  if (args.registerName && args.registerName !== '+') return this.paste(cm, args, state)
 
   const view = editorView
   if (!view) return
-  const snapshot = view.state
+  const { doc, selection } = view.state
   const { insertMode, visualMode, visualLine, visualBlock } = state
   const clipboard = navigator.clipboard
   if (!clipboard?.readText) {
@@ -57,7 +57,7 @@ Vim.defineAction('memoPaste', function (this: {
     return
   }
   void clipboard.readText().then((value) => {
-    if (editorView !== view || view.state !== snapshot || cm.state.vim !== state ||
+    if (editorView !== view || view.state.doc !== doc || !view.state.selection.eq(selection) || cm.state.vim !== state ||
         state.insertMode !== insertMode || state.visualMode !== visualMode ||
         state.visualLine !== visualLine || state.visualBlock !== visualBlock) return
     const text = value.replace(/\r\n?/g, '\n')
@@ -67,7 +67,7 @@ Vim.defineAction('memoPaste', function (this: {
     view.dispatch({ annotations: isolateHistory.of('before') })
     cm.operation(() => this.continuePaste(cm, args, state, text, register))
     view.dispatch({ annotations: isolateHistory.of('after') })
-  }).catch(() => {
+  }, () => {
     if (editorView === view) {
       void tell('Clipboard read blocked. Allow clipboard access for Memo, or paste using your browser’s Paste command in Insert mode.')
     }
@@ -82,4 +82,22 @@ for (const [key, after, matchIndent] of [
 
 Vim.defineEx('write', 'w', () => { void useStore.getState().saveNow() })
 
-export const vimExtension = [vim({ status: true }), drawSelection()]
+// A 200ms window makes Insert-mode chords easy to miss at typing speed.
+Vim.setOption('insertModeEscKeysTimeout', 750)
+
+function resetInsertChord(view: EditorView) {
+  const state = getCM(view)?.state.vim
+  if (!state?.insertMode) return
+  // Vim's change queue belongs to the keystrokes that preceded composition.
+  state.inputState.keyBuffer.length = 0
+  state.inputState.changeQueue = null
+  state.expectLiteralNext = false
+}
+
+const compositionBoundaries = EditorView.domEventObservers({
+  compositionstart(_event, view) { resetInsertChord(view) },
+  compositionend(_event, view) { resetInsertChord(view) },
+  blur(_event, view) { resetInsertChord(view) },
+})
+
+export const vimExtension = [vim({ status: true }), compositionBoundaries, drawSelection()]

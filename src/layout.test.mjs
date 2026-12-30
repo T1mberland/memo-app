@@ -799,7 +799,7 @@ try {
   await lo.keyboard.press('h')
   await lo.keyboard.press('a')
   await lo.keyboard.type(' Vim')
-  await lo.keyboard.type('jk')
+  await lo.keyboard.type('jk', { delay: 350 })
   await lo.keyboard.type(':w')
   await lo.keyboard.press('Enter')
   await waitFor(
@@ -814,7 +814,7 @@ try {
     'Vim yank copies the entire line to the system clipboard',
   )
   await lo.evaluate(() => navigator.clipboard.writeText(' from clipboard'))
-  await lo.keyboard.type('"+p')
+  await lo.keyboard.press('p')
   await waitFor(
     () => lo.locator('.cm-content').textContent(),
     (text) => text?.includes('from clipboard'),
@@ -834,7 +834,7 @@ try {
     'undo restores the original note after clipboard paste',
   )
   await lo.evaluate(() => navigator.clipboard.writeText('Windows clipboard\r\n'))
-  await lo.keyboard.type('"+2P')
+  await lo.keyboard.type('2P')
   await waitFor(
     () => lo.locator('.cm-content').textContent(),
     (text) => text?.includes('Windows clipboardWindows clipboardbody Vim'),
@@ -853,10 +853,27 @@ try {
   await answerDialog(lo)
   await lo.evaluate(() => Reflect.deleteProperty(navigator.clipboard, 'readText'))
   await lo.locator('.cm-content').focus()
-  await lo.keyboard.press('p')
+  await lo.keyboard.type('""p')
   await waitFor(() => lo.locator('.cm-content').textContent(),
-    (text) => text?.includes('body Vimbody Vim'), 'plain p still uses the Vim register')
+    (text) => text?.includes('body Vimbody Vim'), 'the explicitly selected unnamed register still works')
   await lo.keyboard.press('u')
+  await lo.keyboard.press('i')
+  await lo.keyboard.press('j')
+  await lo.locator('.cm-content').evaluate((editor) => {
+    editor.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    editor.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+  })
+  await lo.keyboard.type('jk')
+  await lo.keyboard.type(':w')
+  await lo.keyboard.press('Enter')
+  await waitFor(() => disk(lo, 'read', 'Local note.md'),
+    (text) => text?.includes('j') && !text.includes('jk') && !text.includes(':w'),
+    'jk works after a composition boundary and retains preceding input')
+  await lo.keyboard.press('u')
+  await lo.keyboard.type(':w')
+  await lo.keyboard.press('Enter')
+  await waitFor(() => disk(lo, 'read', 'Local note.md'),
+    (text) => text === '# Local note\nbody Vim', 'undo restores text from before the composition')
   await lo.click('.sidebar-header [title="Settings"]')
   assert.match(await lo.getByLabel('Vim key mappings').inputValue(), /nnoremap h/)
   await lo.getByRole('checkbox', { name: 'Vim mode' }).uncheck()

@@ -28,8 +28,13 @@ includes a vault-relative path, line range, enclosing heading, and selection.
 Vim mode can be enabled in Settings. It adds a mode and Ex command panel,
 uses the usual guarded save for :w, and starts with jk mapped to Escape in
 Insert mode. Settings accepts mode-specific key mappings and saves them in
-the vault settings file. A plain yank also writes to the system clipboard. Use
-`"+p` or `"+P` to paste from the system clipboard and `p` to paste from the Vim register. A trailing newline makes clipboard text linewise. If the browser denies clipboard access, Memo explains how to allow it or paste in Insert mode.
+the vault settings file. A plain yank also writes to the system clipboard.
+Plain `p` and `P` read the system clipboard. Explicit Vim registers such as
+`"ap` and `""p` still use their stored values. A trailing newline makes
+clipboard text linewise. If clipboard permission is denied, Memo shows how
+to permit access or use the browser’s Paste command in Insert mode.
+Insert mappings have a 750 ms chord window. IME composition boundaries
+clear pending Insert-mode chords.
 
 Notes open in tabs. Pinned tabs always restore when the vault reopens. The
 **Restore unpinned tabs** setting controls restoration of the remaining tabs. Opening the same path selects its existing tab.

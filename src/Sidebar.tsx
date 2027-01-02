@@ -26,7 +26,7 @@ import { startResize } from './resize'
 import { LIMIT, MIN_TEXT, searchNames, searchText, type Hit } from './search'
 import { sortTree, type Sort as SortMode } from './sort'
 import { useStore } from './store'
-import { dirOf, type TreeNode } from './vault'
+import { dirOf, noteFiles, type TreeNode } from './vault'
 
 const say = (err: unknown) => void tell(err)
 
@@ -65,12 +65,13 @@ export function Sidebar({ closing }: { closing?: boolean }) {
     setTextHits([])
     setScanning(false)
     const vault = useStore.getState().vault
-    if (!vault || q.length < MIN_TEXT) return
+    const remaining = LIMIT - nameHits.length
+    if (!vault || q.length < MIN_TEXT || remaining === 0) return
     const skip = new Set(nameHits.map((h) => h.path))
     let alive = true
     const timer = setTimeout(() => {
       setScanning(true)
-      void searchText(vault, tree, q, skip, () => alive)
+      void searchText(vault, tree, q, skip, () => alive, remaining)
         .then((found) => {
           if (alive) setTextHits(found)
         })
@@ -84,17 +85,7 @@ export function Sidebar({ closing }: { closing?: boolean }) {
     }
   }, [q, tree, nameHits])
 
-  const existingPaths = useMemo(() => {
-    const paths = new Set<string>()
-    const collect = (nodes: TreeNode[]) => {
-      for (const n of nodes) {
-        if (n.kind === 'file') paths.add(n.path)
-        else collect(n.children ?? [])
-      }
-    }
-    collect(tree)
-    return paths
-  }, [tree])
+  const existingPaths = useMemo(() => new Set(Array.from(noteFiles(tree), (node) => node.path)), [tree])
   // A pinned note already has one-tap access a row above, so listing it under
   // Recent would waste one of the five slots on a duplicate. Display-only:
   // unpin, and the note resurfaces here if it is still fresh.

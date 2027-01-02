@@ -77,6 +77,8 @@ Settings で **Vim mode** を有効にします。Insert モードで `jk` を�
 
 ## 開発
 
+構成、保存の整合性、計測結果は [開発ガイド](docs/DEVELOPMENT.md) を参照。
+
     npm run lint
     npm test
     npm run build

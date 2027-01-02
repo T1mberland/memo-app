@@ -2,7 +2,7 @@
 // so they answer every keystroke on the spot; text needs the files themselves,
 // which are read once and kept until they change on disk.
 
-import { isPdf, type TreeNode, type Vault } from './vault'
+import { isPdf, noteFiles, type TreeNode, type Vault } from './vault'
 
 export interface Hit {
   path: string
@@ -20,20 +20,32 @@ const BATCH = 8 // reads in flight
 const SNIPPET = 120 // characters of the matching line to keep
 const LEAD = 16 // ...of which this many come before the match itself
 
-let cache = new Map<string, { mtime: number; text: string }>()
+type CachedText = { mtime: number; result: Promise<string | null> }
+let textCache = new WeakMap<Vault, Map<string, CachedText>>()
 
-// Another vault can hold the same path with the same mtime, and it would be
-// served this vault's text. Cheap insurance, called when the vault is swapped.
 export function forgetSearchCache(): void {
-  cache = new Map()
+  textCache = new WeakMap()
 }
 
-function notesIn(nodes: TreeNode[], out: TreeNode[] = []): TreeNode[] {
-  for (const n of nodes) {
-    if (n.kind === 'file') out.push(n)
-    else notesIn(n.children ?? [], out)
+interface IndexedNote {
+  note: TreeNode
+  name: string
+  path: string
+}
+
+const treeIndexes = new WeakMap<TreeNode[], IndexedNote[]>()
+
+function indexNotes(tree: TreeNode[]) {
+  let index = treeIndexes.get(tree)
+  if (!index) {
+    index = Array.from(noteFiles(tree), (note) => ({
+      note,
+      name: note.name.toLowerCase(),
+      path: note.path.toLowerCase(),
+    }))
+    treeIndexes.set(tree, index)
   }
-  return out
+  return index
 }
 
 type Term = { value: string; field: 'file' | 'path' | 'content' | 'any'; excluded: boolean }
@@ -63,10 +75,8 @@ function matchesMetadata(term: Term, name: string, path: string): boolean | unde
   return undefined
 }
 
-function matchQuery(groups: Term[][], note: TreeNode, text?: string): Hit | null {
+function matchQuery(groups: Term[][], { note, name, path }: IndexedNote, text?: string): Hit | null {
   const body = text?.toLowerCase()
-  const name = note.name.toLowerCase()
-  const path = note.path.toLowerCase()
   for (const group of groups) {
     const matches = group.every((term) =>
       matchesMetadata(term, name, path) ?? (body !== undefined && body.includes(term.value) !== term.excluded))
@@ -84,7 +94,7 @@ export function searchNames(tree: TreeNode[], query: string): Hit[] {
   const groups = parseQuery(query)
   if (!groups.length) return []
   const hits: Hit[] = []
-  for (const note of notesIn(tree)) {
+  for (const note of indexNotes(tree)) {
     const hit = matchQuery(groups, note)
     if (hit) hits.push(hit)
     if (hits.length === LIMIT) break
@@ -98,42 +108,58 @@ export async function searchText(
   query: string,
   skip: Set<string>,
   live: () => boolean,
+  limit = LIMIT,
 ): Promise<Hit[]> {
-  if (query.trim().length < MIN_TEXT) return []
+  if (query.trim().length < MIN_TEXT || limit <= 0 || !live()) return []
   const groups = parseQuery(query).filter((group) => group.some((term) => term.field === 'any' || term.field === 'content'))
   if (!groups.length) return []
-  const notes = notesIn(tree).filter((note) => {
-    if (skip.has(note.path)) return false
-    const name = note.name.toLowerCase()
-    const path = note.path.toLowerCase()
-    return groups.some((group) => group.every((term) => matchesMetadata(term, name, path) !== false))
-  })
   const hits: Hit[] = []
-  for (let i = 0; i < notes.length && hits.length < LIMIT && live(); i += BATCH) {
-    const batch = notes.slice(i, i + BATCH)
-    const texts = await Promise.all(batch.map((n) => textOf(vault, n)))
-    if (!live()) break
-    for (const [j, note] of batch.entries()) {
-      const hit = texts[j] === null ? null : matchQuery(groups, note, texts[j])
-      if (hit && hits.length < LIMIT) hits.push(hit)
+  let batch: IndexedNote[] = []
+
+  async function readBatch() {
+    const texts = await Promise.all(batch.map(({ note }) => textOf(vault, note)))
+    if (!live()) return
+    for (const [index, note] of batch.entries()) {
+      if (hits.length >= limit) break
+      const text = texts[index]
+      const hit = text === null ? null : matchQuery(groups, note, text)
+      if (hit) hits.push(hit)
+    }
+    batch = []
+  }
+
+  for (const entry of indexNotes(tree)) {
+    if (skip.has(entry.note.path) || isPdf(entry.note.path)) continue
+    if (!groups.some((group) => group.every((term) =>
+      matchesMetadata(term, entry.name, entry.path) !== false))) continue
+    batch.push(entry)
+    if (batch.length === BATCH) {
+      await readBatch()
+      if (hits.length >= limit || !live()) return hits
     }
   }
+  if (batch.length && live()) await readBatch()
   return hits
 }
 
-async function textOf(vault: Vault, note: TreeNode): Promise<string | null> {
-  if (isPdf(note.path)) return null
-  const entries = cache
+function textOf(vault: Vault, note: TreeNode): Promise<string | null> {
+  let entries = textCache.get(vault)
+  if (!entries) {
+    entries = new Map()
+    textCache.set(vault, entries)
+  }
   const known = entries.get(note.path)
-  if (known?.mtime === note.mtime) return known.text
-  // A note that will not read — deleted under us, permission withdrawn — is simply
-  // not a match; one unreadable file must not sink the whole search.
-  const text = await vault.read(note.path).then(
-    (r) => r.text,
-    () => null,
-  )
-  if (text !== null) entries.set(note.path, { mtime: note.mtime, text })
-  return text
+  if (known?.mtime === note.mtime) return known.result
+
+  // An overlapping query can reuse a read already in progress. Failed reads
+  // are skipped for this query and can be retried on the next one.
+  const files = entries
+  const result = vault.read(note.path).then(({ text }) => text, () => {
+    if (files.get(note.path)?.result === result) files.delete(note.path)
+    return null
+  })
+  entries.set(note.path, { mtime: note.mtime, result })
+  return result
 }
 
 // The line the match sits on, wound forward so the match is near the front of it.

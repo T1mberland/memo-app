@@ -157,4 +157,23 @@ assert.deepEqual(
   'each alternative retains its own metadata constraints',
 )
 
+let concurrentReads = 0
+const shared = { read: async () => {
+  concurrentReads++
+  await new Promise((resolve) => setTimeout(resolve, 1))
+  return { text: 'flour water', mtime: 1 }
+} }
+const firstBatch = many.slice(0, 8)
+await Promise.all([
+  searchText(shared, firstBatch, 'flour', new Set(), live),
+  searchText(shared, firstBatch, 'water', new Set(), live),
+])
+assert.equal(concurrentReads, firstBatch.length, 'overlapping queries share in-flight reads')
+assert.deepEqual(
+  await searchText(shared, many, 'flour', new Set(), live, 0),
+  [],
+  'a full result list needs no more body reads',
+)
+assert.equal(concurrentReads, firstBatch.length)
+
 console.log('search ok (filtered cold search reads 10 of 1,000 notes)')

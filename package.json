@@ -13,7 +13,8 @@
     "test:sort": "esbuild src/sort.test.mjs --bundle --platform=node --format=esm --packages=external --outfile=.sorttest.mjs --log-level=error && node .sorttest.mjs; code=$?; rm -f .sorttest.mjs; exit $code",
     "test:codeblock": "esbuild src/codeBlock.test.mjs --bundle --platform=node --format=esm --packages=external --outfile=.codeblocktest.mjs --log-level=error && node .codeblocktest.mjs; code=$?; rm -f .codeblocktest.mjs; exit $code",
     "test:layout": "node src/layout.test.mjs",
-    "test": "npm run test:search && npm run test:sort && npm run test:codeblock"
+    "test": "npm run test:search && npm run test:sort && npm run test:codeblock && npm run test:vault",
+    "test:vault": "esbuild src/vaultScan.test.mjs --bundle --platform=node --format=esm --packages=external --outfile=.vaulttest.mjs --log-level=error && node .vaulttest.mjs; code=$?; rm -f .vaulttest.mjs; exit $code"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

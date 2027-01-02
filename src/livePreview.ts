@@ -14,7 +14,7 @@ import {
   type ViewUpdate,
   WidgetType,
 } from '@codemirror/view'
-import { openPdfLink, openWikilink, resolveAsset, resolveNoteEmbed } from './store'
+import { openPdfLink, openWikilink, resolveAsset, resolveNoteEmbed } from './vaultLinks'
 import { IMAGE_EXT, localPdfTarget } from './vault'
 import type { SyntaxNode } from '@lezer/common'
 

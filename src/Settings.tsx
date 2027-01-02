@@ -2,7 +2,8 @@ import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 import { editorView } from './viewRef'
 import { WorkspaceSettings } from './WorkspaceSettings'
-import { THEMES, useStore, type Theme } from './store'
+import { THEMES, type Theme } from './workspacePreferences'
+import { useStore } from './store'
 
 const THEME_LABELS: Record<Theme, string> = {
   system: 'System',

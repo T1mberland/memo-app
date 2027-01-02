@@ -1,7 +1,14 @@
+import {
+  TAB_LAYOUT, CALENDAR_OPEN, OUTLINE_OPEN, PINNED_TABS, OPEN_TABS, RESTORE_TABS, CUSTOM_CSS, LAST_FILE, VAULT_MODE,
+  SIDEBAR_OPEN, SIDEBAR_WIDTH, RECENTS, VIM_ENABLED, CODE_HIGHLIGHT, VIM_MAPPINGS, TAB_SIZE, THEME, OUTLINE_WIDTH,
+  COLLAPSED, SORT, MANUAL_ORDER, PINNED,
+  storedPreferences, storedStrings, type Theme,
+} from './workspacePreferences'
+import { autoName, countWords, extractOutline, isUntitledNote, type OutlineItem } from './noteText'
 import { emptyLayout, groups, mapTabs, moveTab, restoreLayout, stackTab, syncTabs, unstackTab, type SplitEdge, type TabLayout } from './tabLayout'
 import { vaultSettings, loadVaultSettings, flushVaultSettings } from './vaultSettings'
-import { dailyNotePath, folderPreference, parseDateKey } from './preferences'
-import { defaultVimMappings, parseVimMappings } from './vimMappings'
+import { dailyNotePath, folderPreference } from './preferences'
+import { parseVimMappings } from './vimMappings'
 import { create } from 'zustand'
 import {
   baseOf,
@@ -12,53 +19,21 @@ import {
   localPath,
   DiskChanged,
   moveVia,
-  normalizeVaultPath,
   noteFiles,
   isPdf,
-  localPdfTarget,
   pickVault,
   renamedPath,
   requestVaultPermission,
   restoreVault,
   type TreeNode,
   type Vault,
+  type VaultScan,
 } from './vault'
-import { childrenOf, placeIn, remapOrder, sortTree, SORTS, type ManualOrder, type Sort } from './sort'
+import { childrenOf, placeIn, remapOrder, sortTree, type ManualOrder, type Sort } from './sort'
 import { dropAllowed, PIN_DIR, type DropAt } from './drag'
 import { tell } from './dialog'
 import { forgetSearchCache } from './search'
 import { isNarrow } from './layout'
-
-const TAB_LAYOUT = 'memo:tab-layout'
-const CALENDAR_OPEN = 'memo:calendar-open'
-const OUTLINE_OPEN = 'memo:outline-open'
-const PINNED_TABS = 'memo:pinned-tabs'
-const OPEN_TABS = 'memo:open-tabs'
-const RESTORE_TABS = 'memo:restore-tabs'
-const CUSTOM_CSS = 'memo:custom-css'
-const LAST_FILE = 'mdd:last-file'
-const VAULT_MODE = 'mdd:vault-mode' // 'local' or 'none'
-const SIDEBAR_OPEN = 'mdd:sidebar-open'
-const SIDEBAR_WIDTH = 'mdd:sidebar-width'
-const RECENTS = 'mdd:recents'
-const VIM_ENABLED = 'memo:vim-enabled'
-const CODE_HIGHLIGHT = 'memo:code-highlight'
-const VIM_MAPPINGS = 'memo:vim-mappings'
-const TAB_SIZE = 'mdd:tab-size'
-const THEME = 'mdd:theme'
-const OUTLINE_WIDTH = 'mdd:outline-width'
-const COLLAPSED = 'mdd:collapsed-dirs'
-const SORT = 'mdd:sort'
-const MANUAL_ORDER = 'mdd:manual-order'
-const PINNED = 'mdd:pinned'
-
-export const THEMES = ['system', 'light', 'dark', 'vesper'] as const
-export type Theme = (typeof THEMES)[number]
-
-function storedTheme(): Theme {
-  const t = vaultSettings.getItem(THEME)
-  return (THEMES as readonly string[]).includes(t ?? '') ? (t as Theme) : 'system'
-}
 
 // Live editor text sits outside reactive state — updated every keystroke, read on save.
 let liveText: string | null = null
@@ -68,123 +43,7 @@ let openRequest = 0
 let outlineTimer: ReturnType<typeof setTimeout> | undefined
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 
-// Vault-wide name indexes, rebuilt on every tree refresh.
-let mdIndex = new Map<string, string>()
-let assetIndex = new Map<string, string>()
-// ponytail: object URLs cached for the session, never revoked; stale if an image changes on disk
-const assetCache = new Map<string, Promise<string | null>>()
-
-function countWords(text: string): number {
-  const t = text.trim()
-  return t ? t.split(/\s+/).length : 0
-}
-
-export interface OutlineItem {
-  level: number
-  text: string
-  line: number
-}
-
-export function extractOutline(text: string): OutlineItem[] {
-  const items: OutlineItem[] = []
-  let inFence = false
-  const lines = text.split('\n')
-  for (let i = 0; i < lines.length; i++) {
-    if (/^\s*(```|~~~)/.test(lines[i])) {
-      inFence = !inFence
-      continue
-    }
-    if (inFence) continue
-    const m = /^(#{1,6})\s+(.+)/.exec(lines[i])
-    if (m) {
-      const clean = m[2]
-        .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-        .replace(/[*_`~]/g, '')
-        .trim()
-      items.push({ level: m[1].length, text: clean, line: i + 1 })
-    }
-  }
-  return items
-}
-
-// A new note is born "Untitled" and renames itself once its first H1 is written.
-// Only files still carrying the placeholder are touched, so a name you chose is
-// never overwritten, and the rename waits until the heading line is finished —
-// otherwise every pause while typing a title would rename the file again.
-const PLACEHOLDER = /^Untitled( \d+)?\.md$/
-
-export function autoName(text: string): string | null {
-  const h = extractOutline(text).find((x) => x.level === 1)
-  if (!h || text.split('\n').length <= h.line) return null // still on the title line
-  const name = h.text
-    .replace(/[/\\:<>"|?*]/g, '') // illegal in a filename on some host
-    .replace(/\s+/g, ' ')
-    .replace(/^[.\s]+/, '') // a leading dot would hide the file
-    .trim()
-    .slice(0, 80)
-    .trim()
-  return name || null
-}
-
-function storedStrings(key: string): string[] {
-  try {
-    const v = JSON.parse(vaultSettings.getItem(key) ?? '[]')
-    return Array.isArray(v) ? v.filter((p) => typeof p === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-function storedSort(): Sort {
-  const s = vaultSettings.getItem(SORT)
-  return (SORTS as readonly string[]).includes(s ?? '') ? (s as Sort) : 'name'
-}
-
-function storedOrder(): ManualOrder {
-  try {
-    const v: unknown = JSON.parse(vaultSettings.getItem(MANUAL_ORDER) ?? '{}')
-    if (!v || typeof v !== 'object' || Array.isArray(v)) return {}
-    const out: ManualOrder = {}
-    for (const [dir, paths] of Object.entries(v as Record<string, unknown>)) {
-      if (Array.isArray(paths)) out[dir] = paths.filter((p): p is string => typeof p === 'string')
-    }
-    return out
-  } catch {
-    return {}
-  }
-}
-
-function storedPreferences() {
-  const mappings = vaultSettings.getItem(VIM_MAPPINGS)
-  let vimMappings = defaultVimMappings
-  try {
-    if (mappings !== null) {
-      parseVimMappings(mappings)
-      vimMappings = mappings
-    }
-  } catch {
-    // A hand-edited settings file can contain unsupported Vim mappings.
-  }
-  return {
-    customCss: vaultSettings.getItem(CUSTOM_CSS) === 'true',
-    restoreTabs: vaultSettings.getItem(RESTORE_TABS) !== 'false',
-    recents: storedStrings(RECENTS),
-    sidebarOpen: vaultSettings.getItem(SIDEBAR_OPEN) !== '0',
-    sidebarWidth: Number(vaultSettings.getItem(SIDEBAR_WIDTH)) || 240,
-    calendarOpen: vaultSettings.getItem(CALENDAR_OPEN) === 'true',
-    outlineOpen: vaultSettings.getItem(OUTLINE_OPEN) !== 'false',
-    outlineWidth: Number(vaultSettings.getItem(OUTLINE_WIDTH)) || 210,
-    collapsedDirs: new Set(storedStrings(COLLAPSED)),
-    vimEnabled: vaultSettings.getItem(VIM_ENABLED) === 'true',
-    vimMappings,
-    codeHighlight: vaultSettings.getItem(CODE_HIGHLIGHT) !== 'false',
-    tabSize: vaultSettings.getItem(TAB_SIZE) === '4' ? 4 : 2,
-    theme: storedTheme(),
-    sort: storedSort(),
-    manualOrder: storedOrder(),
-    pinned: [...new Set(storedStrings(PINNED))],
-  }
-}
+const emptyIndexes = { mdIndex: new Map<string, string>(), assetIndex: new Map<string, string>() }
 
 interface TabDraft {
   text: string
@@ -198,6 +57,7 @@ interface Store {
   pendingVault: FileSystemDirectoryHandle | null // restored, awaiting permission gesture
   vaultName: string
   tree: TreeNode[]
+  indexes: Pick<VaultScan, 'mdIndex' | 'assetIndex'>
   activePath: string | null
   tabs: string[]
   tabLayout: TabLayout
@@ -287,7 +147,6 @@ export const useStore = create<Store>()((set, get) => {
 
   async function activate(vault: WorkspaceVault) {
     await Promise.all([loadVaultSettings(vault.primary), vault.restoreMounts()])
-    assetCache.clear() // object URLs from a previous vault would serve the wrong files
     forgetSearchCache()
     set({ vault, pendingVault: null, vaultName: vault.name, ...storedPreferences() })
     const initialRequest = openRequest
@@ -444,6 +303,7 @@ export const useStore = create<Store>()((set, get) => {
     pendingVault: null,
     vaultName: '',
     tree: [],
+    indexes: emptyIndexes,
     activePath: null,
     tabs: [],
     tabLayout: emptyLayout,
@@ -549,6 +409,7 @@ export const useStore = create<Store>()((set, get) => {
         pendingVault: restored?.handle ?? null,
         vaultName: restored?.handle.name ?? '',
         tree: [],
+        indexes: emptyIndexes,
         pinned: [],
         tabs: [],
         tabLayout: emptyLayout,
@@ -572,9 +433,8 @@ export const useStore = create<Store>()((set, get) => {
         if (get().vault !== vault) return
         if (latestScan !== scan) return latestScan
         forgetSearchCache()
-        mdIndex = result.mdIndex
-        assetIndex = result.assetIndex
-        set({ tree: result.tree })
+        const { tree, ...indexes } = result
+        set({ tree, indexes })
       })
       latestScan = scan
       await scan
@@ -766,7 +626,7 @@ export const useStore = create<Store>()((set, get) => {
           savedText = diskText
           set({ dirty: liveText !== snapshot, saveError: null, wordCount: countWords(snapshot) })
           const base = baseOf(activePath)
-          const titled = autoTitle && liveText === snapshot && PLACEHOLDER.test(base) ? autoName(snapshot) : null
+          const titled = autoTitle && liveText === snapshot && isUntitledNote(base) ? autoName(snapshot) : null
           if (titled && `${titled}.md` !== base) {
             const destination = renamedPath(activePath, titled, 'file')
             await moveAndUpdateLinks(vault, activePath, destination).catch(() => null)
@@ -1074,142 +934,3 @@ useStore.subscribe((state, previous) => {
     vaultSettings.setItem(TAB_LAYOUT, JSON.stringify(syncTabs(state.tabLayout, tabs, state.activePath)))
   }
 })
-
-
-// --- asset + wikilink resolution (used by the live preview) ---
-
-export function resolveAsset(src: string, sourcePath?: string): Promise<string | null> {
-  if (/^(https?:|data:)/.test(src)) return Promise.resolve(src)
-  const { vault, activePath } = useStore.getState()
-  if (!vault) return Promise.resolve(null)
-  const notePath = sourcePath ?? activePath
-  const root = vaultRoot(notePath)
-  const noteDir = notePath?.includes('/')
-    ? notePath.slice(0, notePath.lastIndexOf('/'))
-    : ''
-  const key = (sourcePath ? "relative|" : "") + `${noteDir}|${src}`
-  let cached = assetCache.get(key)
-  if (!cached) {
-    cached = (async () => {
-      let raw = src
-      try { raw = decodeURIComponent(src) } catch { /* a literal percent sign */ }
-      raw = raw.replace(/^\.\//, '')
-      const candidates = [vaultRoot(raw) ? raw : join(root, raw)]
-      if (noteDir) {
-        const relative = normalizeVaultPath(localPath(noteDir) + '/' + raw)
-        if (relative && sourcePath) candidates.unshift(join(root, relative))
-        else if (relative) candidates.push(join(root, relative))
-      }
-      const byName = assetIndex.get(raw.split('/').pop()!.toLowerCase())
-      if (byName) candidates.push(byName)
-      for (const path of candidates) {
-        try {
-          return URL.createObjectURL(await vault.assetFile(path))
-        } catch {
-          // try next candidate
-        }
-      }
-      return null
-    })()
-    assetCache.set(key, cached)
-  }
-  return cached
-}
-
-export async function resolveNoteEmbed(target: string, heading: string, sourcePath?: string, allowCurrent = false): Promise<{ text: string; path: string } | null> {
-  const { vault, activePath } = useStore.getState()
-  if (!vault) return null
-  const direct = /\.md$/i.test(target) ? target : target + '.md'
-  const current = sourcePath ?? activePath
-  const noteDir = current ? dirOf(current) : ''
-  const root = vaultRoot(current)
-  const relative = normalizeVaultPath(join(localPath(noteDir), direct))
-  const indexed = mdIndex.get(target.split('/').pop()!.toLowerCase().replace(/\.md$/, ''))
-  const candidates = [...new Set([vaultRoot(direct) ? direct : target.startsWith('/') ? join(root, direct.slice(1)) : relative && join(root, relative), join(root, direct.replace(/^\//, '')), root ? findInVault(target, root) : indexed])]
-  for (const candidate of candidates) {
-    if (!candidate || (!allowCurrent && candidate === activePath)) continue
-    const note = await vault.read(candidate).catch(() => null)
-    if (!note) continue
-    let excerpt = note.text
-    if (heading) {
-      const outline = extractOutline(excerpt)
-      const index = outline.findIndex((item) => item.text.toLowerCase() === heading.trim().toLowerCase())
-      if (index < 0) return null
-      const section = outline[index]
-      const next = outline.slice(index + 1).find((item) => item.level <= section.level)
-      excerpt = excerpt.split('\n').slice(section.line - 1, next ? next.line - 1 : undefined).join('\n')
-    }
-    return { text: excerpt, path: candidate }
-  }
-  return null
-}
-
-function findInVault(name: string, root: string) {
-  const folder = useStore.getState().tree.find((node) => node.path === root)
-  const key = baseOf(name).replace(/\.md$/i, '').toLowerCase()
-  return Array.from(noteFiles(folder?.children ?? [])).find((note) => note.name.toLowerCase() === key)?.path
-}
-
-export async function openPdfLink(href: string, sourcePath?: string, wikilink = false) {
-  const state = useStore.getState()
-  const target = localPdfTarget(href)
-  if (!state.vault || !target) return
-  const source = sourcePath ?? state.activePath ?? ''
-  const root = vaultRoot(source)
-  const relative = target.startsWith('/') ? target.slice(1) : join(dirOf(localPath(source)), target)
-  const path = normalizeVaultPath(relative)
-  const candidates = path ? [join(root, path)] : []
-  if (wikilink) {
-    const direct = normalizeVaultPath(target)
-    if (direct) candidates.push(join(root, direct))
-    if (!target.includes('/')) {
-      const matches = Array.from(noteFiles(state.tree)).filter((note) =>
-        vaultRoot(note.path) === root && note.name.toLowerCase() === target.toLowerCase())
-      if (matches.length === 1) candidates.push(matches[0].path)
-    }
-  }
-  for (const candidate of new Set(candidates)) {
-    if (await state.vault.exists(candidate)) {
-      if (useStore.getState().vault === state.vault) await state.openFile(candidate)
-      return
-    }
-  }
-  throw new Error('PDF not found: ' + target)
-}
-
-export async function openWikilink(target: string): Promise<void> {
-  const s = useStore.getState()
-  if (!s.vault) return
-  const name = target.trim()
-  if (localPdfTarget(name)) return openPdfLink(name, undefined, true)
-  const date = parseDateKey(name)
-  const activeDate = s.activePath && parseDateKey(baseOf(s.activePath).slice(0, -3))
-  if (date && activeDate && localPath(s.activePath!) === dailyNotePath(activeDate)) {
-    await s.openDailyNote(date)
-    return
-  }
-  const root = vaultRoot(s.activePath)
-  const targetPath = name.replace(/^\//, '')
-  const qualified = vaultRoot(targetPath) ? targetPath : join(root, targetPath)
-  const direct = qualified.toLowerCase().endsWith('.md') || isPdf(qualified) ? qualified : qualified + '.md'
-  try {
-    await s.openFile(direct) // covers [[folder/Note]] and exact root-level names
-    return
-  } catch {
-    // not a direct path
-  }
-  if (name.startsWith('/')) return
-  const indexed = root ? findInVault(name, root) : mdIndex.get(name.split('/').pop()!.toLowerCase().replace(/\.md$/, ''))
-  if (indexed) {
-    await s.openFile(indexed)
-    return
-  }
-  if (!isPdf(name) && !name.includes('/')) {
-    // unresolved: create the note in the vault root, Obsidian-style
-    await s.saveNow()
-    if (useStore.getState().dirty) return
-    await s.vault.ensureNote(direct)
-    await s.refreshTree()
-    await s.openFile(direct)
-  }
-}

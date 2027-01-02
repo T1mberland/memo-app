@@ -114,6 +114,8 @@ Fenced code with a language label is highlighted by default. Toggle **Code synta
 
 ## Development
 
+See the [developer guide](docs/DEVELOPMENT.md) for architecture, storage invariants, and scan benchmarks.
+
     npm run lint
     npm test
     npm run build

@@ -1,19 +1,13 @@
 // Vault layer: File System Access API + IndexedDB handle persistence.
+import { createScanQueue, walkVault } from './vaultScan'
+import { isPdf, newest, type TreeNode, type VaultScan } from './vaultTree'
 
-export interface TreeNode {
-  name: string
-  path: string // vault-relative, '/'-separated, includes .md for files
-  kind: 'file' | 'dir'
-  mtime: number // ms; a folder carries its newest descendant, so date sort can place it
-  children?: TreeNode[]
-  unavailable?: boolean
-}
+export { byName, isPdf, type TreeNode, type VaultScan } from './vaultTree'
+export { walkVault } from './vaultScan'
 
 export const dirOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 export const baseOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 export const join = (dir: string, name: string): string => (dir ? `${dir}/${name}` : name)
-
-export const isPdf = (path: string) => /\.pdf$/i.test(path)
 
 export function localPdfTarget(href: string) {
   const raw = href.replace(/^<([^<>]+)>$/, '$1')
@@ -24,14 +18,6 @@ export function localPdfTarget(href: string) {
   } catch {
     return null
   }
-}
-
-const newest = (nodes: TreeNode[]): number => nodes.reduce((m, n) => Math.max(m, n.mtime), 0)
-
-// Folders first, then by name — the order the tree is stored in. Sidebar re-sorts
-// on top of this for the date and manual modes.
-export function byName(a: TreeNode, b: TreeNode): number {
-  return a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'dir' ? -1 : 1
 }
 
 export const supported = typeof window !== 'undefined' && 'showDirectoryPicker' in window
@@ -87,66 +73,6 @@ export async function requestVaultPermission(handle: FileSystemDirectoryHandle):
 }
 
 // --- tree ---
-
-export interface VaultScan {
-  tree: TreeNode[]
-  mdIndex: Map<string, string> // note name (lowercase, no .md) → path, for wikilinks
-  assetIndex: Map<string, string> // filename (lowercase) → path, for image embeds
-}
-
-export async function walkVault(root: FileSystemDirectoryHandle, withDates = true): Promise<VaultScan> {
-  const mdIndex = new Map<string, string>()
-  const assetIndex = new Map<string, string>()
-  const tree = await walk(root, '', mdIndex, assetIndex, withDates)
-  return { tree, mdIndex, assetIndex }
-}
-
-async function walk(
-  dir: FileSystemDirectoryHandle,
-  prefix: string,
-  mdIndex: Map<string, string>,
-  assetIndex: Map<string, string>,
-  withDates: boolean,
-): Promise<TreeNode[]> {
-  const nodes: TreeNode[] = []
-  const notes: FileSystemFileHandle[] = []
-  for await (const entry of dir.values()) {
-    if (entry.name.startsWith('.')) continue // .obsidian, .git, .trash
-    if (entry.kind === 'directory') {
-      const children = await walk(entry, `${prefix}${entry.name}/`, mdIndex, assetIndex, withDates)
-      // Empty folders are listed too — one you just created has nothing in it yet,
-      // and a folder you cannot see is a folder you cannot drag a note into.
-      nodes.push({
-        name: entry.name,
-        path: prefix + entry.name,
-        kind: 'dir',
-        mtime: newest(children),
-        children,
-      })
-    } else if (entry.name.endsWith('.md') || isPdf(entry.name)) {
-      notes.push(entry)
-    } else {
-      const key = entry.name.toLowerCase()
-      if (!assetIndex.has(key)) assetIndex.set(key, prefix + entry.name)
-    }
-  }
-  // One getFile() per note buys the mtime that date sorting needs; issued together
-  // so a folder costs one round of latency rather than one per file.
-  const files = withDates ? await Promise.all(notes.map((handle) => handle.getFile())) : []
-  notes.forEach((h, i) => {
-    const name = isPdf(h.name) ? h.name : h.name.slice(0, -3)
-    const key = name.toLowerCase()
-    if (!isPdf(h.name) && !mdIndex.has(key)) mdIndex.set(key, prefix + h.name)
-    nodes.push({
-      name,
-      path: prefix + h.name,
-      kind: 'file',
-      mtime: files[i]?.lastModified ?? 0,
-    })
-  })
-  nodes.sort(byName)
-  return nodes
-}
 
 export async function getAssetFile(root: FileSystemDirectoryHandle, path: string): Promise<File> {
   return (await getFileHandle(root, path)).getFile()
@@ -508,14 +434,18 @@ export class WorkspaceVault implements Vault {
   }
 
   async walk(withDates?: boolean): Promise<VaultScan> {
-    const [primary, scans] = await Promise.all([this.primary.walk(withDates), Promise.all(this.mounts.map(async ({ root, handle }) => {
-      const scan = await walkVault(handle, withDates).catch(() => null)
-      const prefix = (nodes: TreeNode[]): TreeNode[] => nodes.map((node) => ({
-        ...node, path: join(root, node.path), children: node.children && prefix(node.children),
-      }))
-      const children = scan ? prefix(scan.tree) : []
-      return { name: handle.name, path: root, kind: 'dir' as const, mtime: newest(children), children, unavailable: !scan }
-    }))])
+    const queue = createScanQueue()
+    const [primary, scans] = await Promise.all([
+      walkVault(this.primary.handle, withDates, queue),
+      Promise.all(this.mounts.map(async ({ root, handle }) => {
+        const scan = await walkVault(handle, withDates, queue).catch(() => null)
+        const prefix = (nodes: TreeNode[]): TreeNode[] => nodes.map((node) => ({
+          ...node, path: join(root, node.path), children: node.children && prefix(node.children),
+        }))
+        const children = scan ? prefix(scan.tree) : []
+        return { name: handle.name, path: root, kind: 'dir' as const, mtime: newest(children), children, unavailable: !scan }
+      })),
+    ])
     return { ...primary, tree: [...primary.tree, ...scans] }
   }
 

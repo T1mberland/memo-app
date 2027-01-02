@@ -32,6 +32,8 @@ Right-click a file (including Pinned, Recent and search results) for note action
 Search supports AND, OR, quoted phrases, exclusions, and file:, path:, and content: filters. Terms separated by spaces are joined with AND.
 
 File and path filters eliminate impossible matches before opening note bodies.
+Queries share a per-tree metadata index and in-flight reads. The body scan
+stops when name and body matches fill the results list.
 
 # Tasks
 
@@ -97,3 +99,5 @@ File and path filters eliminate impossible matches before opening note bodies.
 - [x] SIDE-007 Skip body reads ruled out by filename and path filters
 
 - [x] SIDE-008 Show file and folder context menus
+
+- [x] SIDE-009 Reuse search data and stop once visible results are filled

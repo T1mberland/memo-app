@@ -44,8 +44,9 @@ Memo seeds a missing settings file from legacy browser settings. An existing
 settings file takes precedence. Browser storage retains the folder handle
 and whether the app should reopen it on launch. When restoring tabs, Memo starts
 reading the likely active note and loading the editor while scanning the file tree.
-Mounted vaults scan in parallel. Name and manual sorting list paths without
-reading file timestamps. Date sorting loads timestamps as needed.
+Vaults and sibling folders scan in parallel through a shared queue with
+at most 16 concurrent disk operations. Name and manual sorting list paths
+without reading file timestamps. Date sorting loads timestamps as needed.
 
 Use Add vault folder to open additional folders alongside the primary vault.
 Tabs and search cover all folders; same-named notes remain separate. New notes default to the primary vault unless created from a specific folder.
@@ -84,3 +85,5 @@ viewer. Markdown links and wikilinks to PDFs open the same viewer. The viewer al
 - [x] VAULT-013 Skip file metadata reads for non-date sorting
 
 - [x] VAULT-014 Open local PDF files in tabs
+
+- [x] VAULT-015 Limit concurrent disk operations during scans

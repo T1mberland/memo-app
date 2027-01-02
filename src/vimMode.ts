@@ -22,6 +22,11 @@ export function setVimMappings(source: string) {
 const registers = Vim.getRegisterController()
 const pushText = registers.pushText.bind(registers)
 registers.pushText = (register, operator, text, linewise, blockwise) => {
+  // Vim borrows the previous line's separator when deleting the last line.
+  const doc = editorView?.state.doc
+  const borrowedSeparator = operator === 'delete' && linewise && !blockwise &&
+    /^\n[^\n]+$/.test(text) && doc && doc.line(doc.lines).text !== ''
+  if (borrowedSeparator) text = text.slice(1)
   pushText(register, operator, text, linewise, blockwise)
   if (register || !text || !['yank', 'delete', 'change'].includes(operator)) return
   const clipboard = navigator.clipboard

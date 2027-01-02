@@ -813,6 +813,13 @@ try {
     (text) => text === 'body Vim\n',
     'Vim yank copies the entire line to the system clipboard',
   )
+  await lo.evaluate(() => navigator.clipboard.writeText('unrelated text'))
+  await lo.keyboard.type('dd')
+  await waitFor(() => lo.evaluate(() => navigator.clipboard.readText()),
+    (text) => text === 'body Vim\n', 'dd copies the deleted line to the system clipboard')
+  await lo.keyboard.press('p')
+  await waitFor(() => lo.locator('.cm-content').textContent(), (text) => text?.endsWith('body Vim'),
+    'plain p pastes the deleted line')
   await lo.evaluate(() => navigator.clipboard.writeText(' from clipboard'))
   await lo.keyboard.press('p')
   await waitFor(

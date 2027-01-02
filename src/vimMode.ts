@@ -18,13 +18,12 @@ export function setVimMappings(source: string) {
   installed = mappings
 }
 
-// Keep Vim's normal register bookkeeping. A yank with no explicit register
-// additionally copies to the system clipboard so it works across applications.
+// Mirror edits to Vim's unnamed register to the system clipboard.
 const registers = Vim.getRegisterController()
 const pushText = registers.pushText.bind(registers)
 registers.pushText = (register, operator, text, linewise, blockwise) => {
   pushText(register, operator, text, linewise, blockwise)
-  if (register || operator !== 'yank') return
+  if (register || !text || !['yank', 'delete', 'change'].includes(operator)) return
   const clipboard = navigator.clipboard
   if (!clipboard) {
     void tell('System clipboard unavailable. The text is still in the Vim register.')

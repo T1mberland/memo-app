@@ -28,7 +28,7 @@ includes a vault-relative path, line range, enclosing heading, and selection.
 Vim mode can be enabled in Settings. It adds a mode and Ex command panel,
 uses the usual guarded save for :w, and starts with jk mapped to Escape in
 Insert mode. Settings accepts mode-specific key mappings and saves them in
-the vault settings file. A plain yank also writes to the system clipboard.
+the vault settings file. Plain yank, delete, and change commands also write to the system clipboard.
 Plain `p` and `P` read the system clipboard. Explicit Vim registers such as
 `"ap` and `""p` still use their stored values. A trailing newline makes
 clipboard text linewise. If clipboard permission is denied, Memo shows how
